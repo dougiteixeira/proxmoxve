@@ -113,7 +113,7 @@ The integration provides sensors that monitor failed tasks on your Proxmox nodes
 - **Configurable**: Can be enabled or disabled during integration setup or via integration options
 - **Automatic Updates**: Refreshes every 5 minutes to provide up-to-date information
 
-The failed task sensors help you monitor the health of your Proxmox operations and quickly identify when automated tasks encounter issues.
+When a node has no failed tasks in the last 24 hours, its sensor reports `0` and omits the `recent_failures` and `last_failure_time` attributes.
 
 ### Replication
 
