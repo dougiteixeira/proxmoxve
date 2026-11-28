@@ -60,7 +60,7 @@
         "cant_connect": "Falha ao conectar",
         "general_error": "Erro inesperado",
         "invalid_port": "Número da porta inválida",
-        "host_is_url": "",
+        "host_is_url": "Digite somente o nome ou endereço do host, sem https:// ou um caminho",
         "nodes_required": "",
         "ssl_rejection": "Não foi possível verificar o certificado SSL"
       },
