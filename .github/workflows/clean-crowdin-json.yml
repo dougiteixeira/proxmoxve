@@ -2,8 +2,6 @@ name: Clean Empty Crowdin Keys
 
 on:
   push:
-    branches:
-      - crowdin_translations
     paths:
       - 'custom_components/proxmoxve_custom/translations/*.json'
 
