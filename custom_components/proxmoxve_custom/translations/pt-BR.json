@@ -61,7 +61,7 @@
         "general_error": "Erro inesperado",
         "invalid_port": "Número da porta inválida",
         "host_is_url": "Digite somente o nome ou endereço do host, sem https:// ou um caminho",
-        "nodes_required": "",
+        "nodes_required": "Escolha pelo menos um nó, ou ative o acompanhamento automaticamente.",
         "ssl_rejection": "Não foi possível verificar o certificado SSL"
       },
       "abort": {
