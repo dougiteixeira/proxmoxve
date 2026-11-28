@@ -703,7 +703,6 @@
             "shutdown": "Desligando",
             "io-error": "",
             "guest-panicked": "",
-            "watchdog": "",
             "inmigrate": "",
             "postmigrate": "",
             "finish-migrate": "",
