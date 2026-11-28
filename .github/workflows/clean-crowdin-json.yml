@@ -1,7 +1,9 @@
 name: Clean Empty Crowdin Keys
 
 on:
+  workflow_dispatch:
   pull_request:
+    types: [opened, reopened, synchronize, labeled]
     branches:
       - main
     paths:
