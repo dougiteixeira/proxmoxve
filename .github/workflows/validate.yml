@@ -1,4 +1,4 @@
-name: "Validate"
+name: "Validate Hassfest and HACS"
 
 on:
   workflow_dispatch:
