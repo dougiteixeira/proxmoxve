@@ -1,0 +1,40 @@
+name: Clean Empty Crowdin Keys
+
+on:
+  push:
+    branches:
+      - crowdin_translations
+    paths:
+      - 'custom_components/proxmoxve_custom/translations/*.json'
+
+permissions:
+  contents: write
+
+jobs:
+  clean-json:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout crowdin_translations
+        uses: actions/checkout@v4
+        with:
+          ref: crowdin_translations
+
+      - name: Remove empty string keys from JSON
+        run: |
+          for file in custom_components/proxmoxve_custom/translations/*.json; do
+            if [[ "$(basename "$file")" != "en.json" ]]; then
+              echo "Cleaning $file..."
+              jq 'walk(if type == "object" then with_entries(select(.value != "" and .value != {})) else . end)' "$file" > "${file}.tmp"
+              mv "${file}.tmp" "$file"
+            fi
+          done
+
+      - name: Commit cleaned files
+        run: |
+          git config --local user.email "github-actions[bot]@://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add custom_components/proxmoxve_custom/translations/*.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "chore(i18n): remove empty untranslated keys"
+          git push
