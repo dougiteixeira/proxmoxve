@@ -110,7 +110,7 @@
       },
       "resources_nonexistent": {
         "description": "",
-        "title": ""
+        "title": "{count} Recurso(s) monitorado(s) não encontrado em {host}"
       },
       "no_permissions": {
         "description": "O usuário `{user}` não possui as permissões necessárias para todos os recursos.\n\nOs seguintes recursos não são acessíveis pelo usuário:\n`{errors}`\n\nVerifique as permissões do usuário conforme descrito na documentação.",
