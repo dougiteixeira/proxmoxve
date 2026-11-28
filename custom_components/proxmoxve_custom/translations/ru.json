@@ -1,881 +1,350 @@
 {
     "config": {
-      "step": {
-        "host": {
-          "description": "Информация о хосте Proxmox",
-          "data": {
-            "host": "Хост",
-            "password": "Пароль или значение токена",
-            "token_name": "Имя токена",
-            "port": "Порт",
-            "realm": "Домен аутентификации",
-            "username": "Имя пользователя",
-            "verify_ssl": "Проверять SSL-сертификат"
-          }
+        "step": {
+            "host": {
+                "description": "Информация о хосте Proxmox",
+                "data": {
+                    "host": "Хост",
+                    "password": "Пароль или значение токена",
+                    "token_name": "Имя токена",
+                    "port": "Порт",
+                    "realm": "Домен аутентификации",
+                    "username": "Имя пользователя",
+                    "verify_ssl": "Проверять SSL-сертификат"
+                }
+            },
+            "expose": {
+                "description": "Выберите ноды Proxmox, виртуальные машины (QEMU), контейнеры (LXC) и хранилища для мониторинга",
+                "data": {
+                    "nodes": "Ноды",
+                    "qemu": "Виртуальные машины (QEMU)",
+                    "lxc": "Контейнеры Linux (LXC)",
+                    "storage": "Хранилища",
+                    "disks_enable": "Включить мониторинг физических дисков"
+                },
+                "data_description": {
+                    "disks_enable": "При использовании гибернации дисков отключите эту опцию, чтобы предотвратить их нежелательное пробуждение."
+                }
+            },
+            "reauth_confirm": {
+                "description": "Неверное имя пользователя или пароль.",
+                "title": "Повторная аутентификация интеграции",
+                "data": {
+                    "password": "Пароль или значение токена",
+                    "username": "Имя пользователя",
+                    "token_name": "Имя токена",
+                    "realm": "Домен аутентификации"
+                }
+            },
+            "reconfigure": {
+                "description": "Информация о хосте Proxmox",
+                "data": {
+                    "host": "Хост",
+                    "password": "Пароль или значение токена",
+                    "token_name": "Имя токена",
+                    "port": "Порт",
+                    "realm": "Домен аутентификации",
+                    "username": "Имя пользователя",
+                    "verify_ssl": "Проверять SSL-сертификат"
+                }
+            }
         },
-        "expose": {
-          "description": "Выберите ноды Proxmox, виртуальные машины (QEMU), контейнеры (LXC) и хранилища для мониторинга",
-          "data": {
-            "nodes": "Ноды",
-            "qemu": "Виртуальные машины (QEMU)",
-            "lxc": "Контейнеры Linux (LXC)",
-            "storage": "Хранилища",
-            "disks_enable": "Включить мониторинг физических дисков",
-            "auto_discovery": "",
-            "entity_id_scheme": "",
-            "entity_id_prefix": ""
-          },
-          "data_description": {
-            "disks_enable": "При использовании гибернации дисков отключите эту опцию, чтобы предотвратить их нежелательное пробуждение.",
-            "auto_discovery": "",
-            "entity_id_scheme": "",
-            "entity_id_prefix": ""
-          }
+        "error": {
+            "auth_error": "Ошибка аутентификации",
+            "cant_connect": "Не удалось подключиться",
+            "general_error": "Неожиданная ошибка",
+            "invalid_port": "Неверный номер порта",
+            "ssl_rejection": "Не удалось проверить SSL-сертификат"
         },
-        "reauth_confirm": {
-          "description": "Неверное имя пользователя или пароль.",
-          "title": "Повторная аутентификация интеграции",
-          "data": {
-            "password": "Пароль или значение токена",
-            "username": "Имя пользователя",
-            "token_name": "Имя токена",
-            "realm": "Домен аутентификации"
-          }
-        },
-        "reconfigure": {
-          "description": "Информация о хосте Proxmox",
-          "data": {
-            "host": "Хост",
-            "password": "Пароль или значение токена",
-            "token_name": "Имя токена",
-            "port": "Порт",
-            "realm": "Домен аутентификации",
-            "username": "Имя пользователя",
-            "verify_ssl": "Проверять SSL-сертификат"
-          }
+        "abort": {
+            "already_configured": "Устройство уже настроено",
+            "no_resources": "Для этого экземпляра не возвращены ресурсы",
+            "reauth_successful": "Повторная аутентификация прошла успешно",
+            "reconfigure_successful": "Перенастройка завершена успешно."
         }
-      },
-      "error": {
-        "auth_error": "Ошибка аутентификации",
-        "cant_connect": "Не удалось подключиться",
-        "general_error": "Неожиданная ошибка",
-        "invalid_port": "Неверный номер порта",
-        "host_is_url": "",
-        "nodes_required": "",
-        "ssl_rejection": "Не удалось проверить SSL-сертификат"
-      },
-      "abort": {
-        "already_configured": "Устройство уже настроено",
-        "no_resources": "Для этого экземпляра не возвращены ресурсы",
-        "reauth_successful": "Повторная аутентификация прошла успешно",
-        "reconfigure_successful": "Перенастройка завершена успешно."
-      }
     },
     "issues": {
-      "import_success": {
-        "title": "{host}:{port} успешно импортирован из YAML-конфигурации",
-        "description": "Конфигурация YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) была автоматически импортирована в интерфейс.\n\nМожно безопасно удалить из файла `configuration.yaml`."
-      },
-      "import_invalid_port": {
-        "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
-        "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался из-за неверного порта.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
-      },
-      "import_auth_error": {
-        "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
-        "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался из-за ошибки аутентификации.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
-      },
-      "import_ssl_rejection": {
-        "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
-        "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался из-за ошибки SSL.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
-      },
-      "import_cant_connect": {
-        "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
-        "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался из-за ошибки подключения.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
-      },
-      "import_general_error": {
-        "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
-        "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался по неизвестной причине.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
-      },
-      "import_already_configured": {
-        "title": "Экземпляр {host}:{port} уже существует в интерфейсе и может быть удалён",
-        "description": "Конфигурация YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) уже существует в интерфейсе и была проигнорирована при импорте.\n\nУдалите эту конфигурацию из `configuration.yaml` и перезапустите Home Assistant."
-      },
-      "import_node_not_exist": {
-        "title": "Нода {node} не существует на {host}:{port}",
-        "description": "Нода {node} экземпляра {host}:{port} интеграции {integration} (`{platform}`), указанная в YAML-конфигурации, не существует и была проигнорирована при импорте.\n\nУдалите эту конфигурацию из `configuration.yaml` и перезапустите Home Assistant."
-      },
-      "yaml_deprecated": {
-        "title": "Конфигурация {integration} в YAML устарела",
-        "description": "Конфигурация {integration} (`{platform}`) в YAML устарела и будет удалена в версии {version}.\n\nИсправьте проблемы импорта и удалите YAML-конфигурацию из файла `configuration.yaml`."
-      },
-      "resources_nonexistent": {
-        "description": "",
-        "title": ""
-      },
-      "no_permissions": {
-        "description": "Пользователь `{user}` не имеет необходимых прав для всех функций.\n\nСледующие функции недоступны:\n`{errors}`\n\nПроверьте права пользователя, как указано в документации.",
-        "title": "Пользователь `{user}` не имеет необходимых прав"
-      },
-      "resources_forbidden": {
-        "description": "",
-        "title": ""
-      },
-      "guest_agent_fsinfo_forbidden": {
-        "description": "User `{user}` may not query the QEMU guest agent of these VMs: {vms}.\n\nTheir disk usage falls back to what the host sees - for most VMs that is nothing. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. The built-in `PVEAuditor` role carries it. Grant it and reload the integration.",
-        "title": ""
-      },
-      "guest_agent_file_forbidden": {
-        "description": "",
-        "title": ""
-      },
-      "resource_command_forbiden": {
-        "description": "Пользователь `{user}` не имеет достаточных прав для выполнения команды `{command}` на ресурсе `{resource}`.\n\nТребуемые права:\n* `{permission}`\n\nПроверьте документацию и права пользователя.",
-        "title": "Ошибка прав доступа для команды `{resource}`"
-      }
+        "import_success": {
+            "title": "{host}:{port} успешно импортирован из YAML-конфигурации",
+            "description": "Конфигурация YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) была автоматически импортирована в интерфейс.\n\nМожно безопасно удалить из файла `configuration.yaml`."
+        },
+        "import_invalid_port": {
+            "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
+            "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался из-за неверного порта.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
+        },
+        "import_auth_error": {
+            "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
+            "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался из-за ошибки аутентификации.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
+        },
+        "import_ssl_rejection": {
+            "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
+            "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался из-за ошибки SSL.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
+        },
+        "import_cant_connect": {
+            "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
+            "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался из-за ошибки подключения.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
+        },
+        "import_general_error": {
+            "title": "Ошибка импорта YAML-конфигурации для {host}:{port}",
+            "description": "Импорт конфигурации YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) не удался по неизвестной причине.\n\nУдалите эту конфигурацию из `configuration.yaml`, перезапустите Home Assistant и настройте вручную."
+        },
+        "import_already_configured": {
+            "title": "Экземпляр {host}:{port} уже существует в интерфейсе и может быть удалён",
+            "description": "Конфигурация YAML для экземпляра {host}:{port} интеграции {integration} (`{platform}`) уже существует в интерфейсе и была проигнорирована при импорте.\n\nУдалите эту конфигурацию из `configuration.yaml` и перезапустите Home Assistant."
+        },
+        "import_node_not_exist": {
+            "title": "Нода {node} не существует на {host}:{port}",
+            "description": "Нода {node} экземпляра {host}:{port} интеграции {integration} (`{platform}`), указанная в YAML-конфигурации, не существует и была проигнорирована при импорте.\n\nУдалите эту конфигурацию из `configuration.yaml` и перезапустите Home Assistant."
+        },
+        "yaml_deprecated": {
+            "title": "Конфигурация {integration} в YAML устарела",
+            "description": "Конфигурация {integration} (`{platform}`) в YAML устарела и будет удалена в версии {version}.\n\nИсправьте проблемы импорта и удалите YAML-конфигурацию из файла `configuration.yaml`."
+        },
+        "no_permissions": {
+            "description": "Пользователь `{user}` не имеет необходимых прав для всех функций.\n\nСледующие функции недоступны:\n`{errors}`\n\nПроверьте права пользователя, как указано в документации.",
+            "title": "Пользователь `{user}` не имеет необходимых прав"
+        },
+        "guest_agent_fsinfo_forbidden": {
+            "description": "User `{user}` may not query the QEMU guest agent of these VMs: {vms}.\n\nTheir disk usage falls back to what the host sees - for most VMs that is nothing. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. The built-in `PVEAuditor` role carries it. Grant it and reload the integration."
+        },
+        "resource_command_forbiden": {
+            "description": "Пользователь `{user}` не имеет достаточных прав для выполнения команды `{command}` на ресурсе `{resource}`.\n\nТребуемые права:\n* `{permission}`\n\nПроверьте документацию и права пользователя.",
+            "title": "Ошибка прав доступа для команды `{resource}`"
+        }
     },
     "options": {
-      "step": {
-        "menu": {
-          "menu_options": {
-            "host_auth": "Изменить данные аутентификации хоста",
-            "change_expose": "Добавить или удалить ноды, ВМ, контейнеры или хранилища",
-            "advanced": "",
-            "cluster_ha_auth": ""
-          }
+        "step": {
+            "menu": {
+                "menu_options": {
+                    "host_auth": "Изменить данные аутентификации хоста",
+                    "change_expose": "Добавить или удалить ноды, ВМ, контейнеры или хранилища"
+                }
+            },
+            "host_auth": {
+                "data": {
+                    "password": "Пароль или значение токена",
+                    "token_name": "Имя токена",
+                    "realm": "Домен аутентификации",
+                    "username": "Имя пользователя",
+                    "verify_ssl": "Проверять SSL-сертификат"
+                },
+                "description": "Информация о хосте Proxmox"
+            },
+            "change_expose": {
+                "description": "Выберите ноды Proxmox, виртуальные машины (QEMU) и контейнеры (LXC) для мониторинга",
+                "data": {
+                    "lxc": "Контейнеры Linux (LXC)",
+                    "nodes": "Ноды",
+                    "qemu": "Виртуальные машины (QEMU)",
+                    "storage": "Хранилища"
+                }
+            },
+            "advanced": {
+                "data": {
+                    "disks_enable": "Включить мониторинг физических дисков"
+                },
+                "data_description": {
+                    "disks_enable": "При использовании гибернации дисков отключите эту опцию, чтобы предотвратить их нежелательное пробуждение.",
+                    "tasks_enable": "Track and report failed tasks from the last 24 hours on selected nodes."
+                }
+            }
         },
-        "host_auth": {
-          "data": {
-            "password": "Пароль или значение токена",
-            "token_name": "Имя токена",
-            "realm": "Домен аутентификации",
-            "username": "Имя пользователя",
-            "verify_ssl": "Проверять SSL-сертификат"
-          },
-          "description": "Информация о хосте Proxmox"
+        "error": {
+            "auth_error": "Ошибка аутентификации",
+            "cant_connect": "Не удалось подключиться",
+            "general_error": "Неожиданная ошибка",
+            "invalid_port": "Неверный номер порта",
+            "ssl_rejection": "Не удалось проверить SSL-сертификат"
         },
-        "cluster_ha_auth": {
-          "description": "",
-          "data": {
-            "ha_admin_username": "",
-            "ha_admin_token_name": "",
-            "ha_admin_password": "",
-            "ha_admin_realm": ""
-          },
-          "data_description": {
-            "ha_admin_username": "",
-            "ha_admin_password": ""
-          }
-        },
-        "change_expose": {
-          "description": "Выберите ноды Proxmox, виртуальные машины (QEMU) и контейнеры (LXC) для мониторинга",
-          "data": {
-            "lxc": "Контейнеры Linux (LXC)",
-            "nodes": "Ноды",
-            "qemu": "Виртуальные машины (QEMU)",
-            "storage": "Хранилища",
-            "auto_discovery": ""
-          },
-          "data_description": {
-            "auto_discovery": ""
-          }
-        },
-        "advanced": {
-          "title": "",
-          "description": "",
-          "data": {
-            "disks_enable": "Включить мониторинг физических дисков",
-            "tasks_enable": "",
-            "updates_enable": "",
-            "update_interval": "",
-            "guest_file_path": "",
-            "backup_storage": "",
-            "entity_id_scheme": "",
-            "entity_id_prefix": ""
-          },
-          "data_description": {
-            "disks_enable": "При использовании гибернации дисков отключите эту опцию, чтобы предотвратить их нежелательное пробуждение.",
-            "tasks_enable": "Track and report failed tasks from the last 24 hours on selected nodes.",
-            "updates_enable": "",
-            "update_interval": "",
-            "guest_file_path": "",
-            "backup_storage": "",
-            "entity_id_scheme": "",
-            "entity_id_prefix": ""
-          }
+        "abort": {
+            "no_nodes": "Для хоста не возвращены ноды.",
+            "no_vms": "Для этой ноды нет виртуальных машин или контейнеров, запись конфигурации будет создана для ноды.",
+            "changes_successful": "Изменения успешно сохранены.",
+            "no_nodes_to_add": "Нет нод для добавления.",
+            "node_already_exists": "Выбранная нода уже существует.",
+            "auth_error": "Ошибка аутентификации",
+            "cant_connect": "Не удалось подключиться",
+            "general_error": "Неожиданная ошибка",
+            "invalid_port": "Неверный номер порта",
+            "ssl_rejection": "Не удалось проверить SSL-сертификат"
         }
-      },
-      "error": {
-        "auth_error": "Ошибка аутентификации",
-        "cant_connect": "Не удалось подключиться",
-        "general_error": "Неожиданная ошибка",
-        "invalid_port": "Неверный номер порта",
-        "ssl_rejection": "Не удалось проверить SSL-сертификат"
-      },
-      "abort": {
-        "no_nodes": "Для хоста не возвращены ноды.",
-        "no_vms": "Для этой ноды нет виртуальных машин или контейнеров, запись конфигурации будет создана для ноды.",
-        "changes_successful": "Изменения успешно сохранены.",
-        "no_nodes_to_add": "Нет нод для добавления.",
-        "node_already_exists": "Выбранная нода уже существует.",
-        "auth_error": "Ошибка аутентификации",
-        "cant_connect": "Не удалось подключиться",
-        "general_error": "Неожиданная ошибка",
-        "invalid_port": "Неверный номер порта",
-        "ssl_rejection": "Не удалось проверить SSL-сертификат"
-      }
     },
     "entity": {
-      "binary_sensor": {
-        "status": {
-          "name": "Статус"
-        },
-        "backup_running": {
-          "name": "",
-          "state_attributes": {
-            "running_since": {
-              "name": ""
-            },
-            "running_guests": {
-              "name": ""
-            }
-          }
-        },
-        "health": {
-          "name": "Состояние"
-        },
-        "locked": {
-          "name": ""
-        },
-        "guest_agent": {
-          "name": ""
-        },
-        "update_avail": {
-          "name": "Наличие обновлений"
-        },
-        "ha_managed": {
-          "name": ""
-        },
-        "replication_failing": {
-          "name": ""
-        },
-        "cluster_quorate": {
-          "name": ""
-        },
-        "ha_crm_master_stale": {
-          "name": ""
-        },
-        "storage_active": {
-          "name": "",
-          "state": {
-            "on": "",
-            "off": ""
-          }
-        },
-        "storage_enabled": {
-          "name": "",
-          "state": {
-            "on": "",
-            "off": ""
-          }
-        },
-        "storage_shared": {
-          "name": "",
-          "state": {
-            "on": "",
-            "off": ""
-          }
-        },
-        "backup_status": {
-          "name": "",
-          "state_attributes": {
+        "binary_sensor": {
             "status": {
-              "name": ""
+                "name": "Статус"
             },
-            "guests": {
-              "name": ""
+            "health": {
+                "name": "Состояние"
             },
-            "user": {
-              "name": ""
+            "update_avail": {
+                "name": "Наличие обновлений"
             }
-          }
+        },
+        "button": {
+            "start_all": {
+                "name": "Запустить все"
+            },
+            "stop_all": {
+                "name": "Остановить все"
+            },
+            "shutdown": {
+                "name": "Выключение"
+            },
+            "reboot": {
+                "name": "Перезагрузка"
+            },
+            "start": {
+                "name": "Запуск"
+            },
+            "stop": {
+                "name": "Остановка"
+            },
+            "resume": {
+                "name": "Возобновить"
+            },
+            "suspend": {
+                "name": "Приостановить"
+            },
+            "reset": {
+                "name": "Сброс"
+            }
+        },
+        "sensor": {
+            "cpu_used": {
+                "name": "Нагрузка CPU"
+            },
+            "disk_free": {
+                "name": "Свободно на диске"
+            },
+            "disk_free_perc": {
+                "name": "Процент свободного места"
+            },
+            "disk_rpm": {
+                "name": "Скорость диска"
+            },
+            "disk_size": {
+                "name": "Размер"
+            },
+            "disk_total": {
+                "name": "Всего места"
+            },
+            "disk_used": {
+                "name": "Занято места"
+            },
+            "disk_used_perc": {
+                "name": "Занято места (%)"
+            },
+            "disk_wearout": {
+                "name": "Износ"
+            },
+            "life_left": {
+                "name": "Остаточный ресурс"
+            },
+            "zfs_health": {
+                "name": "Состояние (ZFS)"
+            },
+            "zfs_free_perc": {
+                "name": "Свободно (ZFS)"
+            },
+            "zfs_total": {
+                "name": "Всего (ZFS)"
+            },
+            "zfs_used": {
+                "name": "Использовано (ZFS)"
+            },
+            "zfs_used_perc": {
+                "name": "Процент использования (ZFS)"
+            },
+            "lxc_on": {
+                "name": "Запущено контейнеров",
+                "state_attributes": {
+                    "lxc_on_list": {
+                        "name": "Список контейнеров"
+                    }
+                }
+            },
+            "memory_free": {
+                "name": "Свободная память"
+            },
+            "memory_free_perc": {
+                "name": "Процент свободной памяти"
+            },
+            "memory_total": {
+                "name": "Всего памяти"
+            },
+            "memory_used": {
+                "name": "Занято памяти"
+            },
+            "memory_used_perc": {
+                "name": "Занято памяти (%)"
+            },
+            "network_in": {
+                "name": "Входящий трафик"
+            },
+            "network_out": {
+                "name": "Исходящий трафик"
+            },
+            "node": {
+                "name": "Нода"
+            },
+            "power_cycles": {
+                "name": "Циклы включения"
+            },
+            "power_loss": {
+                "name": "Неожиданные отключения"
+            },
+            "power_hours": {
+                "name": "Часы работы"
+            },
+            "qemu_on": {
+                "name": "Запущено виртуальных машин",
+                "state_attributes": {
+                    "qemu_on_list": {
+                        "name": "Список виртуальных машин"
+                    }
+                }
+            },
+            "status_raw": {
+                "name": "Статус",
+                "state": {
+                    "internal-error": "Внутренняя ошибка",
+                    "prelaunch": "Подготовка к запуску",
+                    "paused": "Пауза",
+                    "stopped": "Остановлено",
+                    "suspended": "Зависло",
+                    "running": "Работает"
+                }
+            },
+            "swap_free": {
+                "name": "Свободно в swap"
+            },
+            "swap_free_perc": {
+                "name": "Процент свободного swap"
+            },
+            "swap_total": {
+                "name": "Всего swap"
+            },
+            "swap_used": {
+                "name": "Использовано swap"
+            },
+            "swap_used_perc": {
+                "name": "Процент использования swap"
+            },
+            "temperature": {
+                "name": "Температура"
+            },
+            "updates_total": {
+                "name": "Всего обновлений",
+                "state_attributes": {
+                    "updates_list": {
+                        "name": "Список обновлений"
+                    }
+                }
+            },
+            "uptime": {
+                "name": "Последняя перезагрузка"
+            }
         }
-      },
-      "button": {
-        "start_all": {
-          "name": "Запустить все"
-        },
-        "stop_all": {
-          "name": "Остановить все"
-        },
-        "shutdown": {
-          "name": "Выключение"
-        },
-        "reboot": {
-          "name": "Перезагрузка"
-        },
-        "start": {
-          "name": "Запуск"
-        },
-        "stop": {
-          "name": "Остановка"
-        },
-        "unlock": {
-          "name": ""
-        },
-        "resume": {
-          "name": "Возобновить"
-        },
-        "suspend": {
-          "name": "Приостановить"
-        },
-        "reset": {
-          "name": "Сброс"
-        },
-        "wakeonlan": {
-          "name": ""
-        },
-        "arm_ha": {
-          "name": ""
-        },
-        "disarm_ha": {
-          "name": ""
-        },
-        "suspend_all": {
-          "name": ""
-        },
-        "snapshot": {
-          "name": ""
-        },
-        "backup": {
-          "name": ""
-        },
-        "backup_all": {
-          "name": ""
-        }
-      },
-      "sensor": {
-        "cpu_used": {
-          "name": "Нагрузка CPU",
-          "state_attributes": {
-            "cpus": {
-              "name": ""
-            }
-          }
-        },
-        "cpu_of_host": {
-          "name": ""
-        },
-        "pressure_cpu_some": {
-          "name": ""
-        },
-        "pressure_cpu_full": {
-          "name": ""
-        },
-        "pressure_io_some": {
-          "name": ""
-        },
-        "pressure_io_full": {
-          "name": ""
-        },
-        "pressure_memory_some": {
-          "name": ""
-        },
-        "pressure_memory_full": {
-          "name": ""
-        },
-        "memory_of_host": {
-          "name": ""
-        },
-        "ip_address": {
-          "name": "",
-          "state_attributes": {
-            "ip_addresses": {
-              "name": ""
-            },
-            "interfaces": {
-              "name": ""
-            }
-          }
-        },
-        "snapshots": {
-          "name": "",
-          "state_attributes": {
-            "snapshot_names": {
-              "name": ""
-            },
-            "snapshot_latest": {
-              "name": ""
-            },
-            "snapshot_oldest": {
-              "name": ""
-            }
-          }
-        },
-        "cpus": {
-          "name": ""
-        },
-        "load_1m": {
-          "name": ""
-        },
-        "load_5m": {
-          "name": ""
-        },
-        "load_15m": {
-          "name": ""
-        },
-        "io_wait": {
-          "name": ""
-        },
-        "version": {
-          "name": ""
-        },
-        "disk_free": {
-          "name": "Свободно на диске"
-        },
-        "disk_free_perc": {
-          "name": "Процент свободного места"
-        },
-        "disk_rpm": {
-          "name": "Скорость диска"
-        },
-        "disk_size": {
-          "name": "Размер"
-        },
-        "disk_total": {
-          "name": "Всего места"
-        },
-        "disk_used": {
-          "name": "Занято места"
-        },
-        "disk_used_perc": {
-          "name": "Занято места (%)"
-        },
-        "disk_wearout": {
-          "name": "Износ"
-        },
-        "failed_tasks_count": {
-          "name": "",
-          "state_attributes": {
-            "recent_failures": {
-              "name": ""
-            },
-            "last_failure_time": {
-              "name": ""
-            }
-          }
-        },
-        "guest_file_content": {
-          "name": "",
-          "state_attributes": {
-            "guest_file_path": {
-              "name": ""
-            },
-            "guest_file_content": {
-              "name": ""
-            }
-          }
-        },
-        "ceph_health": {
-          "name": "",
-          "state": {
-            "ok": "",
-            "warning": "",
-            "error": ""
-          },
-          "state_attributes": {
-            "checks": {
-              "name": ""
-            }
-          }
-        },
-        "ceph_used": {
-          "name": ""
-        },
-        "ceph_total": {
-          "name": ""
-        },
-        "ceph_used_perc": {
-          "name": ""
-        },
-        "cluster_nodes_online": {
-          "name": "",
-          "state_attributes": {
-            "nodes_total": {
-              "name": ""
-            },
-            "nodes_offline": {
-              "name": ""
-            }
-          }
-        },
-        "cluster_qemu_running": {
-          "name": "",
-          "state_attributes": {
-            "qemu_total": {
-              "name": ""
-            }
-          }
-        },
-        "cluster_lxc_running": {
-          "name": "",
-          "state_attributes": {
-            "lxc_total": {
-              "name": ""
-            }
-          }
-        },
-        "cluster_cpu_used": {
-          "name": ""
-        },
-        "cluster_memory_used_perc": {
-          "name": ""
-        },
-        "cluster_memory_used": {
-          "name": ""
-        },
-        "cluster_memory_total": {
-          "name": ""
-        },
-        "certificate_expires": {
-          "name": "",
-          "state_attributes": {
-            "filename": {
-              "name": ""
-            },
-            "subject": {
-              "name": ""
-            },
-            "issuer": {
-              "name": ""
-            }
-          }
-        },
-        "guests_without_backup": {
-          "name": "",
-          "state_attributes": {
-            "guests": {
-              "name": ""
-            }
-          }
-        },
-        "replication_last_sync": {
-          "name": "",
-          "state_attributes": {
-            "jobs": {
-              "name": ""
-            }
-          }
-        },
-        "subscription_status": {
-          "name": "",
-          "state": {
-            "new": "",
-            "notfound": "",
-            "active": "",
-            "invalid": "",
-            "expired": "",
-            "suspended": ""
-          },
-          "state_attributes": {
-            "level": {
-              "name": ""
-            },
-            "product": {
-              "name": ""
-            },
-            "next_due": {
-              "name": ""
-            }
-          }
-        },
-        "ha_armed_state": {
-          "name": "",
-          "state": {
-            "armed": "",
-            "standby": "",
-            "disarming": "",
-            "disarmed": ""
-          },
-          "state_attributes": {
-            "resource_mode": {
-              "name": ""
-            }
-          }
-        },
-        "ha_crm_master": {
-          "name": ""
-        },
-        "ha_crm_master_last_seen": {
-          "name": ""
-        },
-        "ha_resources_error": {
-          "name": "",
-          "state_attributes": {
-            "ha_resources_error_list": {
-              "name": ""
-            }
-          }
-        },
-        "ha_resources_total": {
-          "name": ""
-        },
-        "life_left": {
-          "name": "Остаточный ресурс"
-        },
-        "zfs_health": {
-          "name": "Состояние (ZFS)"
-        },
-        "zfs_free_perc": {
-          "name": "Свободно (ZFS)"
-        },
-        "zfs_total": {
-          "name": "Всего (ZFS)"
-        },
-        "zfs_used": {
-          "name": "Использовано (ZFS)"
-        },
-        "zfs_used_perc": {
-          "name": "Процент использования (ZFS)"
-        },
-        "lxc_on": {
-          "name": "Запущено контейнеров",
-          "state_attributes": {
-            "lxc_on_list": {
-              "name": "Список контейнеров"
-            }
-          }
-        },
-        "memory_free": {
-          "name": "Свободная память"
-        },
-        "memory_free_perc": {
-          "name": "Процент свободной памяти"
-        },
-        "memory_total": {
-          "name": "Всего памяти"
-        },
-        "memory_used": {
-          "name": "Занято памяти"
-        },
-        "memory_used_perc": {
-          "name": "Занято памяти (%)"
-        },
-        "network_in": {
-          "name": "Входящий трафик"
-        },
-        "network_out": {
-          "name": "Исходящий трафик"
-        },
-        "node": {
-          "name": "Нода",
-          "state_attributes": {
-            "nodes": {
-              "name": ""
-            }
-          }
-        },
-        "power_cycles": {
-          "name": "Циклы включения"
-        },
-        "power_loss": {
-          "name": "Неожиданные отключения"
-        },
-        "power_hours": {
-          "name": "Часы работы"
-        },
-        "qemu_on": {
-          "name": "Запущено виртуальных машин",
-          "state_attributes": {
-            "qemu_on_list": {
-              "name": "Список виртуальных машин"
-            }
-          }
-        },
-        "status_raw": {
-          "name": "Статус",
-          "state": {
-            "internal-error": "Внутренняя ошибка",
-            "prelaunch": "Подготовка к запуску",
-            "paused": "Пауза",
-            "stopped": "Остановлено",
-            "suspended": "Зависло",
-            "running": "Работает",
-            "shutdown": "",
-            "io-error": "",
-            "guest-panicked": "",
-            "watchdog": "",
-            "inmigrate": "",
-            "postmigrate": "",
-            "finish-migrate": "",
-            "restore-vm": "",
-            "save-vm": "",
-            "debug": "",
-            "colo": ""
-          }
-        },
-        "swap_free": {
-          "name": "Свободно в swap"
-        },
-        "swap_free_perc": {
-          "name": "Процент свободного swap"
-        },
-        "swap_total": {
-          "name": "Всего swap"
-        },
-        "swap_used": {
-          "name": "Использовано swap"
-        },
-        "swap_used_perc": {
-          "name": "Процент использования swap"
-        },
-        "temperature": {
-          "name": "Температура"
-        },
-        "updates_total": {
-          "name": "Всего обновлений",
-          "state_attributes": {
-            "updates_list": {
-              "name": "Список обновлений"
-            }
-          }
-        },
-        "uptime": {
-          "name": "Последняя перезагрузка"
-        },
-        "backup_last": {
-          "name": "",
-          "state_attributes": {
-            "status": {
-              "name": ""
-            },
-            "guests": {
-              "name": ""
-            },
-            "user": {
-              "name": ""
-            }
-          }
-        },
-        "backup_duration": {
-          "name": ""
-        },
-        "node_status": {
-          "name": "",
-          "state": {
-            "online": "",
-            "offline": "",
-            "unknown": ""
-          }
-        }
-      },
-      "update": {
-        "node_update": {
-          "name": ""
-        }
-      }
-    },
-    "selector": {
-      "realm": {
-        "options": {
-          "pam": "",
-          "pve": ""
-        }
-      },
-      "backup_mode": {
-        "options": {
-          "snapshot": "",
-          "suspend": "",
-          "stop": ""
-        }
-      },
-      "update_interval": {
-        "options": {
-          "30": "",
-          "45": "",
-          "60": "",
-          "90": "",
-          "120": ""
-        }
-      },
-      "entity_id_scheme": {
-        "options": {
-          "standard": "",
-          "extended": ""
-        }
-      },
-      "backup_compress": {
-        "options": {
-          "zstd": "",
-          "gzip": "",
-          "lzo": "",
-          "0": ""
-        }
-      }
-    },
-    "services": {
-      "backup": {
-        "name": "",
-        "description": "",
-        "fields": {
-          "node": {
-            "name": "",
-            "description": ""
-          },
-          "vmid": {
-            "name": "",
-            "description": ""
-          },
-          "all": {
-            "name": "",
-            "description": ""
-          },
-          "storage": {
-            "name": "",
-            "description": ""
-          },
-          "mode": {
-            "name": "",
-            "description": ""
-          },
-          "compress": {
-            "name": "",
-            "description": ""
-          },
-          "notes": {
-            "name": "",
-            "description": ""
-          },
-          "skip_if_running": {
-            "name": "",
-            "description": ""
-          }
-        }
-      }
-    },
-    "exceptions": {
-      "backup_nothing_selected": {
-        "message": ""
-      },
-      "backup_target_not_supported": {
-        "message": ""
-      },
-      "backup_target_unknown": {
-        "message": ""
-      },
-      "backup_unknown_guest": {
-        "message": ""
-      },
-      "backup_notes_need_storage": {
-        "message": ""
-      },
-      "backup_unknown_node": {
-        "message": ""
-      },
-      "backup_refused": {
-        "message": ""
-      },
-      "backup_unreachable": {
-        "message": ""
-      }
     }
 }

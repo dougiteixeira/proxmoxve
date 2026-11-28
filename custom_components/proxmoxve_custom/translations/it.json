@@ -1,881 +1,313 @@
 {
     "config": {
-      "step": {
-        "host": {
-          "description": "Informazioni host Proxmox",
-          "data": {
-            "host": "",
-            "password": "Password o token",
-            "token_name": "Nome del token",
-            "port": "Porta",
-            "realm": "Dominio",
-            "username": "Nome utente",
-            "verify_ssl": "Verifica certificato SSL"
-          }
+        "step": {
+            "host": {
+                "description": "Informazioni host Proxmox",
+                "data": {
+                    "password": "Password o token",
+                    "token_name": "Nome del token",
+                    "port": "Porta",
+                    "realm": "Dominio",
+                    "username": "Nome utente",
+                    "verify_ssl": "Verifica certificato SSL"
+                }
+            },
+            "expose": {
+                "description": "Seleziona l'istanza Proxmox, le Macchine Virtuali (QEMU) e i Container (LXC) che vuoi esporre",
+                "data": {
+                    "nodes": "Nodi",
+                    "qemu": "Macchine Virtuali (QEMU)",
+                    "lxc": "Container Linux (LXC)",
+                    "storage": "Archivi",
+                    "disks_enable": "Abilita informazioni dischi fisici"
+                },
+                "data_description": {
+                    "disks_enable": "Se lavori con l'ibernazione del disco, devi disabilitare questa opzione nell'integrazione in modo che non provochi la riattivazione impropria dei dischi."
+                }
+            },
+            "reauth_confirm": {
+                "description": "Nome Utente o Password non validi.",
+                "title": "Riautentica l'integrazione",
+                "data": {
+                    "password": "Password o token",
+                    "username": "Nome utente"
+                }
+            }
         },
-        "expose": {
-          "description": "Seleziona l'istanza Proxmox, le Macchine Virtuali (QEMU) e i Container (LXC) che vuoi esporre",
-          "data": {
-            "nodes": "Nodi",
-            "qemu": "Macchine Virtuali (QEMU)",
-            "lxc": "Container Linux (LXC)",
-            "storage": "Archivi",
-            "disks_enable": "Abilita informazioni dischi fisici",
-            "auto_discovery": "",
-            "entity_id_scheme": "",
-            "entity_id_prefix": ""
-          },
-          "data_description": {
-            "disks_enable": "Se lavori con l'ibernazione del disco, devi disabilitare questa opzione nell'integrazione in modo che non provochi la riattivazione impropria dei dischi.",
-            "auto_discovery": "",
-            "entity_id_scheme": "",
-            "entity_id_prefix": ""
-          }
+        "error": {
+            "auth_error": "Errore autenticazione",
+            "cant_connect": "Connessione fallita",
+            "general_error": "Errore inaspettato",
+            "invalid_port": "Numero porta invalido",
+            "ssl_rejection": "Impossibile verificare il certificato SSL"
         },
-        "reauth_confirm": {
-          "description": "Nome Utente o Password non validi.",
-          "title": "Riautentica l'integrazione",
-          "data": {
-            "password": "Password o token",
-            "username": "Nome utente",
-            "token_name": "",
-            "realm": ""
-          }
-        },
-        "reconfigure": {
-          "description": "",
-          "data": {
-            "host": "",
-            "password": "",
-            "token_name": "",
-            "port": "",
-            "realm": "",
-            "username": "",
-            "verify_ssl": ""
-          }
+        "abort": {
+            "already_configured": "La periferica è gia configurata",
+            "no_resources": "Nessuna risorsa in questa istanza",
+            "reauth_successful": "Riautenticazione eseguita con successo"
         }
-      },
-      "error": {
-        "auth_error": "Errore autenticazione",
-        "cant_connect": "Connessione fallita",
-        "general_error": "Errore inaspettato",
-        "invalid_port": "Numero porta invalido",
-        "host_is_url": "",
-        "nodes_required": "",
-        "ssl_rejection": "Impossibile verificare il certificato SSL"
-      },
-      "abort": {
-        "already_configured": "La periferica è gia configurata",
-        "no_resources": "Nessuna risorsa in questa istanza",
-        "reauth_successful": "Riautenticazione eseguita con successo",
-        "reconfigure_successful": ""
-      }
     },
     "issues": {
-      "import_success": {
-        "title": "{host}:{port} è stato importato dalla configurazione YAML.",
-        "description": "La configurazione YAML dell'istanza {host}:{port} di {integration} ('{platform}') è stata importata automaticamente nell'interfaccia utente.\n\nPuò essere rimossa in modo sicuro dal tuo file configuration.yaml."
-      },
-      "import_invalid_port": {
-        "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
-        "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa della porta non valida.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
-      },
-      "import_auth_error": {
-        "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
-        "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa di un errore di autenticazione.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
-      },
-      "import_ssl_rejection": {
-        "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
-        "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa di un rifiuto SSL.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
-      },
-      "import_cant_connect": {
-        "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
-        "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa di un errore di connessione.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
-      },
-      "import_general_error": {
-        "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
-        "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa di un errore sconosciuto.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
-      },
-      "import_already_configured": {
-        "title": "L'istanza {host}:{port} esiste già nell'interfaccia utente e può essere rimossa.",
-        "description": "La configurazione YAML dell'istanza {host}:{port} di {integration} ('{platform}') esiste già nell'interfaccia utente ed è stata ignorata durante l'importazione.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml e riavviare Home Assistant."
-      },
-      "import_node_not_exist": {
-        "title": "Il nodo {node} non esiste in {host}:{port}.",
-        "description": "Il {node} dell'istanza {host}:{port} di {integration} ('{platform}') presente nella configurazione YAML non esiste in questa istanza ed è stato ignorato durante l'importazione.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml e riavviare Home Assistant."
-      },
-      "yaml_deprecated": {
-        "title": "La configurazione di {integration} in formato YAML è deprecata.",
-        "description": "La configurazione di {integration} ('{platform}') in formato YAML è deprecata e dovrebbe essere rimossa nella versione {version}.\n\nRisolvere i problemi di importazione e rimuovere la configurazione YAML dal tuo file configuration.yaml."
-      },
-      "resources_nonexistent": {
-        "description": "",
-        "title": ""
-      },
-      "no_permissions": {
-        "description": "L'utente '{user}' non ha le autorizzazioni necessarie per tutte le funzionalità.\n\nLe seguenti funzionalità non sono accessibili all'utente:\n'{errors}'\n\nControlla le autorizzazioni dell'utente come descritto nella documentazione.",
-        "title": "L'utente '{user}' non ha le autorizzazioni necessarie."
-      },
-      "resources_forbidden": {
-        "description": "",
-        "title": ""
-      },
-      "guest_agent_fsinfo_forbidden": {
-        "description": "User `{user}` may not query the QEMU guest agent of these VMs: {vms}.\n\nTheir disk usage falls back to what the host sees - for most VMs that is nothing. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. The built-in `PVEAuditor` role carries it. Grant it and reload the integration.",
-        "title": ""
-      },
-      "guest_agent_file_forbidden": {
-        "description": "",
-        "title": ""
-      },
-      "resource_command_forbiden": {
-        "description": "L'utente `{user}` non dispone delle autorizzazioni sufficienti per eseguire il comando `{command}` sulla risorsa `{resource}`.\n\nSuggerimento sulle autorizzazioni richieste:\n* `{permission}`\n\nSi prega di verificare la documentazione e le autorizzazioni dell'utente.",
-        "title": "Errore di Permessi per il comando `{resource}`"
-      }
+        "import_success": {
+            "title": "{host}:{port} è stato importato dalla configurazione YAML.",
+            "description": "La configurazione YAML dell'istanza {host}:{port} di {integration} ('{platform}') è stata importata automaticamente nell'interfaccia utente.\n\nPuò essere rimossa in modo sicuro dal tuo file configuration.yaml."
+        },
+        "import_invalid_port": {
+            "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
+            "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa della porta non valida.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
+        },
+        "import_auth_error": {
+            "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
+            "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa di un errore di autenticazione.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
+        },
+        "import_ssl_rejection": {
+            "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
+            "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa di un rifiuto SSL.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
+        },
+        "import_cant_connect": {
+            "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
+            "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa di un errore di connessione.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
+        },
+        "import_general_error": {
+            "title": "Errore nell'importazione della configurazione YAML da {host}:{port}.",
+            "description": "L'importazione della configurazione YAML dall'istanza {host}:{port} di {integration} ('{platform}') è fallita a causa di un errore sconosciuto.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml, riavviare Home Assistant e configurarla manualmente."
+        },
+        "import_already_configured": {
+            "title": "L'istanza {host}:{port} esiste già nell'interfaccia utente e può essere rimossa.",
+            "description": "La configurazione YAML dell'istanza {host}:{port} di {integration} ('{platform}') esiste già nell'interfaccia utente ed è stata ignorata durante l'importazione.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml e riavviare Home Assistant."
+        },
+        "import_node_not_exist": {
+            "title": "Il nodo {node} non esiste in {host}:{port}.",
+            "description": "Il {node} dell'istanza {host}:{port} di {integration} ('{platform}') presente nella configurazione YAML non esiste in questa istanza ed è stato ignorato durante l'importazione.\n\nDevi rimuovere questa configurazione dal tuo file configuration.yaml e riavviare Home Assistant."
+        },
+        "yaml_deprecated": {
+            "title": "La configurazione di {integration} in formato YAML è deprecata.",
+            "description": "La configurazione di {integration} ('{platform}') in formato YAML è deprecata e dovrebbe essere rimossa nella versione {version}.\n\nRisolvere i problemi di importazione e rimuovere la configurazione YAML dal tuo file configuration.yaml."
+        },
+        "no_permissions": {
+            "description": "L'utente '{user}' non ha le autorizzazioni necessarie per tutte le funzionalità.\n\nLe seguenti funzionalità non sono accessibili all'utente:\n'{errors}'\n\nControlla le autorizzazioni dell'utente come descritto nella documentazione.",
+            "title": "L'utente '{user}' non ha le autorizzazioni necessarie."
+        },
+        "guest_agent_fsinfo_forbidden": {
+            "description": "User `{user}` may not query the QEMU guest agent of these VMs: {vms}.\n\nTheir disk usage falls back to what the host sees - for most VMs that is nothing. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. The built-in `PVEAuditor` role carries it. Grant it and reload the integration."
+        },
+        "resource_command_forbiden": {
+            "description": "L'utente `{user}` non dispone delle autorizzazioni sufficienti per eseguire il comando `{command}` sulla risorsa `{resource}`.\n\nSuggerimento sulle autorizzazioni richieste:\n* `{permission}`\n\nSi prega di verificare la documentazione e le autorizzazioni dell'utente.",
+            "title": "Errore di Permessi per il comando `{resource}`"
+        }
     },
     "options": {
-      "step": {
-        "menu": {
-          "menu_options": {
-            "host_auth": "Cambia informazioni di autenticazione dell'host",
-            "change_expose": "Aggiungi o rimuovi Nodi, VM o Contenitori o Archivi",
-            "advanced": "",
-            "cluster_ha_auth": ""
-          }
+        "step": {
+            "menu": {
+                "menu_options": {
+                    "host_auth": "Cambia informazioni di autenticazione dell'host",
+                    "change_expose": "Aggiungi o rimuovi Nodi, VM o Contenitori o Archivi"
+                }
+            },
+            "host_auth": {
+                "data": {
+                    "password": "Password o token",
+                    "token_name": "Nome del token",
+                    "realm": "Dominio",
+                    "username": "Nome utente",
+                    "verify_ssl": "Verifica certificato SSL"
+                },
+                "description": "Informazioni sull'host Proxmox"
+            },
+            "change_expose": {
+                "description": "Select the Proxmox instance nodes and Virtual Machines (QEMU) and Containers (LXC) you want to expose",
+                "data": {
+                    "lxc": "Contenitori Linux (LXC)",
+                    "nodes": "Nodi",
+                    "qemu": "Macchine virtuali (QEMU)",
+                    "storage": "Archivi"
+                }
+            },
+            "advanced": {
+                "data": {
+                    "disks_enable": "Abilita informazioni dischi fisici"
+                },
+                "data_description": {
+                    "disks_enable": "Se lavori con l'ibernazione del disco, devi disabilitare questa opzione nell'integrazione in modo che non provochi la riattivazione impropria dei dischi.",
+                    "tasks_enable": "Track and report failed tasks from the last 24 hours on selected nodes."
+                }
+            }
         },
-        "host_auth": {
-          "data": {
-            "password": "Password o token",
-            "token_name": "Nome del token",
-            "realm": "Dominio",
-            "username": "Nome utente",
-            "verify_ssl": "Verifica certificato SSL"
-          },
-          "description": "Informazioni sull'host Proxmox"
+        "error": {
+            "auth_error": "Autenticazione non valida",
+            "cant_connect": "Connessione non riuscita",
+            "general_error": "Errore imprevisto",
+            "invalid_port": "Numero di porta non valido",
+            "ssl_rejection": "Impossibile verificare il certificato SSL"
         },
-        "cluster_ha_auth": {
-          "description": "",
-          "data": {
-            "ha_admin_username": "",
-            "ha_admin_token_name": "",
-            "ha_admin_password": "",
-            "ha_admin_realm": ""
-          },
-          "data_description": {
-            "ha_admin_username": "",
-            "ha_admin_password": ""
-          }
-        },
-        "change_expose": {
-          "description": "Select the Proxmox instance nodes and Virtual Machines (QEMU) and Containers (LXC) you want to expose",
-          "data": {
-            "lxc": "Contenitori Linux (LXC)",
-            "nodes": "Nodi",
-            "qemu": "Macchine virtuali (QEMU)",
-            "storage": "Archivi",
-            "auto_discovery": ""
-          },
-          "data_description": {
-            "auto_discovery": ""
-          }
-        },
-        "advanced": {
-          "title": "",
-          "description": "",
-          "data": {
-            "disks_enable": "Abilita informazioni dischi fisici",
-            "tasks_enable": "",
-            "updates_enable": "",
-            "update_interval": "",
-            "guest_file_path": "",
-            "backup_storage": "",
-            "entity_id_scheme": "",
-            "entity_id_prefix": ""
-          },
-          "data_description": {
-            "disks_enable": "Se lavori con l'ibernazione del disco, devi disabilitare questa opzione nell'integrazione in modo che non provochi la riattivazione impropria dei dischi.",
-            "tasks_enable": "Track and report failed tasks from the last 24 hours on selected nodes.",
-            "updates_enable": "",
-            "update_interval": "",
-            "guest_file_path": "",
-            "backup_storage": "",
-            "entity_id_scheme": "",
-            "entity_id_prefix": ""
-          }
+        "abort": {
+            "no_nodes": "Nessun nodo è stato restituito per l'host.",
+            "no_vms": "Non ci sono macchine virtuali o container per questo nodo, verrà creata un'entry di configurazione per il nodo.",
+            "changes_successful": "Le modifiche sono state salvate con successo.",
+            "no_nodes_to_add": "Nessun nodo da aggiungere.",
+            "node_already_exists": "Il nodo selezionato esiste già.",
+            "auth_error": "Autenticazione non valida",
+            "cant_connect": "Connessione non riuscita",
+            "general_error": "Errore imprevisto",
+            "invalid_port": "Numero di porta non valido",
+            "ssl_rejection": "Impossibile verificare il certificato SSL"
         }
-      },
-      "error": {
-        "auth_error": "Autenticazione non valida",
-        "cant_connect": "Connessione non riuscita",
-        "general_error": "Errore imprevisto",
-        "invalid_port": "Numero di porta non valido",
-        "ssl_rejection": "Impossibile verificare il certificato SSL"
-      },
-      "abort": {
-        "no_nodes": "Nessun nodo è stato restituito per l'host.",
-        "no_vms": "Non ci sono macchine virtuali o container per questo nodo, verrà creata un'entry di configurazione per il nodo.",
-        "changes_successful": "Le modifiche sono state salvate con successo.",
-        "no_nodes_to_add": "Nessun nodo da aggiungere.",
-        "node_already_exists": "Il nodo selezionato esiste già.",
-        "auth_error": "Autenticazione non valida",
-        "cant_connect": "Connessione non riuscita",
-        "general_error": "Errore imprevisto",
-        "invalid_port": "Numero di porta non valido",
-        "ssl_rejection": "Impossibile verificare il certificato SSL"
-      }
     },
     "entity": {
-      "binary_sensor": {
-        "status": {
-          "name": "Stato"
-        },
-        "backup_running": {
-          "name": "",
-          "state_attributes": {
-            "running_since": {
-              "name": ""
-            },
-            "running_guests": {
-              "name": ""
-            }
-          }
-        },
-        "health": {
-          "name": "Stato di salute"
-        },
-        "locked": {
-          "name": ""
-        },
-        "guest_agent": {
-          "name": ""
-        },
-        "update_avail": {
-          "name": "Aggiornamenti disponibili"
-        },
-        "ha_managed": {
-          "name": ""
-        },
-        "replication_failing": {
-          "name": ""
-        },
-        "cluster_quorate": {
-          "name": ""
-        },
-        "ha_crm_master_stale": {
-          "name": ""
-        },
-        "storage_active": {
-          "name": "",
-          "state": {
-            "on": "",
-            "off": ""
-          }
-        },
-        "storage_enabled": {
-          "name": "",
-          "state": {
-            "on": "",
-            "off": ""
-          }
-        },
-        "storage_shared": {
-          "name": "",
-          "state": {
-            "on": "",
-            "off": ""
-          }
-        },
-        "backup_status": {
-          "name": "",
-          "state_attributes": {
+        "binary_sensor": {
             "status": {
-              "name": ""
+                "name": "Stato"
             },
-            "guests": {
-              "name": ""
+            "health": {
+                "name": "Stato di salute"
             },
-            "user": {
-              "name": ""
+            "update_avail": {
+                "name": "Aggiornamenti disponibili"
             }
-          }
+        },
+        "button": {
+            "start_all": {
+                "name": "Avvia tutti"
+            },
+            "stop_all": {
+                "name": "Ferma tutti"
+            },
+            "shutdown": {
+                "name": "Spegni"
+            },
+            "reboot": {
+                "name": "Riavvia"
+            },
+            "start": {
+                "name": "Avvia"
+            },
+            "stop": {
+                "name": "Ferma"
+            },
+            "resume": {
+                "name": "Recupera"
+            },
+            "suspend": {
+                "name": "Sospendi"
+            }
+        },
+        "sensor": {
+            "cpu_used": {
+                "name": "CPU usata"
+            },
+            "disk_free": {
+                "name": "Spazio su disco"
+            },
+            "disk_free_perc": {
+                "name": "Percentuale spazio su disco"
+            },
+            "disk_rpm": {
+                "name": "Velocità disco"
+            },
+            "disk_size": {
+                "name": "Grandezza disco"
+            },
+            "disk_total": {
+                "name": "Disco totale"
+            },
+            "disk_used": {
+                "name": "Disco usato"
+            },
+            "disk_used_perc": {
+                "name": "Percentuale disco usato"
+            },
+            "life_left": {
+                "name": "Vita rimanente"
+            },
+            "lxc_on": {
+                "name": "Contenitori in funzione",
+                "state_attributes": {
+                    "lxc_on_list": {
+                        "name": "Lista contenitori"
+                    }
+                }
+            },
+            "memory_free": {
+                "name": "Memoria libera"
+            },
+            "memory_free_perc": {
+                "name": "Percentuale Memoria libera"
+            },
+            "memory_total": {
+                "name": "Memoria totale"
+            },
+            "memory_used": {
+                "name": "Memoria usata"
+            },
+            "memory_used_perc": {
+                "name": "Percentuale Memoria usata"
+            },
+            "network_in": {
+                "name": "Utilizzo rete in entrata"
+            },
+            "network_out": {
+                "name": "Utilizzo rete in uscita"
+            },
+            "node": {
+                "name": "Nodo"
+            },
+            "power_cycles": {
+                "name": "Cicli di alimentazione"
+            },
+            "power_loss": {
+                "name": "Mancanza di alimentazione"
+            },
+            "power_hours": {
+                "name": "Ore di avvio"
+            },
+            "qemu_on": {
+                "name": "Macchine virtuali in funzione",
+                "state_attributes": {
+                    "qemu_on_list": {
+                        "name": "Lista macchine virtuali"
+                    }
+                }
+            },
+            "status_raw": {
+                "name": "Stato",
+                "state": {
+                    "internal-error": "Errore interno",
+                    "prelaunch": "Pre launcio",
+                    "paused": "In Pausa",
+                    "stopped": "Fermo",
+                    "suspended": "Sospeso",
+                    "running": "In esecuzione"
+                }
+            },
+            "swap_free": {
+                "name": "Swap libera"
+            },
+            "swap_free_perc": {
+                "name": "Percentuale Swap libera"
+            },
+            "swap_total": {
+                "name": "Swap totale"
+            },
+            "swap_used": {
+                "name": "Swap usata"
+            },
+            "swap_used_perc": {
+                "name": "Percentuale Swap usata"
+            },
+            "temperature": {
+                "name": "Temperatura"
+            },
+            "updates_total": {
+                "name": "Aggiornamenti totali",
+                "state_attributes": {
+                    "updates_list": {
+                        "name": "Lista aggiornamenti"
+                    }
+                }
+            },
+            "uptime": {
+                "name": "Ultimo avvio"
+            }
         }
-      },
-      "button": {
-        "start_all": {
-          "name": "Avvia tutti"
-        },
-        "stop_all": {
-          "name": "Ferma tutti"
-        },
-        "shutdown": {
-          "name": "Spegni"
-        },
-        "reboot": {
-          "name": "Riavvia"
-        },
-        "start": {
-          "name": "Avvia"
-        },
-        "stop": {
-          "name": "Ferma"
-        },
-        "unlock": {
-          "name": ""
-        },
-        "resume": {
-          "name": "Recupera"
-        },
-        "suspend": {
-          "name": "Sospendi"
-        },
-        "reset": {
-          "name": ""
-        },
-        "wakeonlan": {
-          "name": ""
-        },
-        "arm_ha": {
-          "name": ""
-        },
-        "disarm_ha": {
-          "name": ""
-        },
-        "suspend_all": {
-          "name": ""
-        },
-        "snapshot": {
-          "name": ""
-        },
-        "backup": {
-          "name": ""
-        },
-        "backup_all": {
-          "name": ""
-        }
-      },
-      "sensor": {
-        "cpu_used": {
-          "name": "CPU usata",
-          "state_attributes": {
-            "cpus": {
-              "name": ""
-            }
-          }
-        },
-        "cpu_of_host": {
-          "name": ""
-        },
-        "pressure_cpu_some": {
-          "name": ""
-        },
-        "pressure_cpu_full": {
-          "name": ""
-        },
-        "pressure_io_some": {
-          "name": ""
-        },
-        "pressure_io_full": {
-          "name": ""
-        },
-        "pressure_memory_some": {
-          "name": ""
-        },
-        "pressure_memory_full": {
-          "name": ""
-        },
-        "memory_of_host": {
-          "name": ""
-        },
-        "ip_address": {
-          "name": "",
-          "state_attributes": {
-            "ip_addresses": {
-              "name": ""
-            },
-            "interfaces": {
-              "name": ""
-            }
-          }
-        },
-        "snapshots": {
-          "name": "",
-          "state_attributes": {
-            "snapshot_names": {
-              "name": ""
-            },
-            "snapshot_latest": {
-              "name": ""
-            },
-            "snapshot_oldest": {
-              "name": ""
-            }
-          }
-        },
-        "cpus": {
-          "name": ""
-        },
-        "load_1m": {
-          "name": ""
-        },
-        "load_5m": {
-          "name": ""
-        },
-        "load_15m": {
-          "name": ""
-        },
-        "io_wait": {
-          "name": ""
-        },
-        "version": {
-          "name": ""
-        },
-        "disk_free": {
-          "name": "Spazio su disco"
-        },
-        "disk_free_perc": {
-          "name": "Percentuale spazio su disco"
-        },
-        "disk_rpm": {
-          "name": "Velocità disco"
-        },
-        "disk_size": {
-          "name": "Grandezza disco"
-        },
-        "disk_total": {
-          "name": "Disco totale"
-        },
-        "disk_used": {
-          "name": "Disco usato"
-        },
-        "disk_used_perc": {
-          "name": "Percentuale disco usato"
-        },
-        "disk_wearout": {
-          "name": ""
-        },
-        "failed_tasks_count": {
-          "name": "",
-          "state_attributes": {
-            "recent_failures": {
-              "name": ""
-            },
-            "last_failure_time": {
-              "name": ""
-            }
-          }
-        },
-        "guest_file_content": {
-          "name": "",
-          "state_attributes": {
-            "guest_file_path": {
-              "name": ""
-            },
-            "guest_file_content": {
-              "name": ""
-            }
-          }
-        },
-        "ceph_health": {
-          "name": "",
-          "state": {
-            "ok": "",
-            "warning": "",
-            "error": ""
-          },
-          "state_attributes": {
-            "checks": {
-              "name": ""
-            }
-          }
-        },
-        "ceph_used": {
-          "name": ""
-        },
-        "ceph_total": {
-          "name": ""
-        },
-        "ceph_used_perc": {
-          "name": ""
-        },
-        "cluster_nodes_online": {
-          "name": "",
-          "state_attributes": {
-            "nodes_total": {
-              "name": ""
-            },
-            "nodes_offline": {
-              "name": ""
-            }
-          }
-        },
-        "cluster_qemu_running": {
-          "name": "",
-          "state_attributes": {
-            "qemu_total": {
-              "name": ""
-            }
-          }
-        },
-        "cluster_lxc_running": {
-          "name": "",
-          "state_attributes": {
-            "lxc_total": {
-              "name": ""
-            }
-          }
-        },
-        "cluster_cpu_used": {
-          "name": ""
-        },
-        "cluster_memory_used_perc": {
-          "name": ""
-        },
-        "cluster_memory_used": {
-          "name": ""
-        },
-        "cluster_memory_total": {
-          "name": ""
-        },
-        "certificate_expires": {
-          "name": "",
-          "state_attributes": {
-            "filename": {
-              "name": ""
-            },
-            "subject": {
-              "name": ""
-            },
-            "issuer": {
-              "name": ""
-            }
-          }
-        },
-        "guests_without_backup": {
-          "name": "",
-          "state_attributes": {
-            "guests": {
-              "name": ""
-            }
-          }
-        },
-        "replication_last_sync": {
-          "name": "",
-          "state_attributes": {
-            "jobs": {
-              "name": ""
-            }
-          }
-        },
-        "subscription_status": {
-          "name": "",
-          "state": {
-            "new": "",
-            "notfound": "",
-            "active": "",
-            "invalid": "",
-            "expired": "",
-            "suspended": ""
-          },
-          "state_attributes": {
-            "level": {
-              "name": ""
-            },
-            "product": {
-              "name": ""
-            },
-            "next_due": {
-              "name": ""
-            }
-          }
-        },
-        "ha_armed_state": {
-          "name": "",
-          "state": {
-            "armed": "",
-            "standby": "",
-            "disarming": "",
-            "disarmed": ""
-          },
-          "state_attributes": {
-            "resource_mode": {
-              "name": ""
-            }
-          }
-        },
-        "ha_crm_master": {
-          "name": ""
-        },
-        "ha_crm_master_last_seen": {
-          "name": ""
-        },
-        "ha_resources_error": {
-          "name": "",
-          "state_attributes": {
-            "ha_resources_error_list": {
-              "name": ""
-            }
-          }
-        },
-        "ha_resources_total": {
-          "name": ""
-        },
-        "life_left": {
-          "name": "Vita rimanente"
-        },
-        "zfs_health": {
-          "name": ""
-        },
-        "zfs_free_perc": {
-          "name": ""
-        },
-        "zfs_total": {
-          "name": ""
-        },
-        "zfs_used": {
-          "name": ""
-        },
-        "zfs_used_perc": {
-          "name": ""
-        },
-        "lxc_on": {
-          "name": "Contenitori in funzione",
-          "state_attributes": {
-            "lxc_on_list": {
-              "name": "Lista contenitori"
-            }
-          }
-        },
-        "memory_free": {
-          "name": "Memoria libera"
-        },
-        "memory_free_perc": {
-          "name": "Percentuale Memoria libera"
-        },
-        "memory_total": {
-          "name": "Memoria totale"
-        },
-        "memory_used": {
-          "name": "Memoria usata"
-        },
-        "memory_used_perc": {
-          "name": "Percentuale Memoria usata"
-        },
-        "network_in": {
-          "name": "Utilizzo rete in entrata"
-        },
-        "network_out": {
-          "name": "Utilizzo rete in uscita"
-        },
-        "node": {
-          "name": "Nodo",
-          "state_attributes": {
-            "nodes": {
-              "name": ""
-            }
-          }
-        },
-        "power_cycles": {
-          "name": "Cicli di alimentazione"
-        },
-        "power_loss": {
-          "name": "Mancanza di alimentazione"
-        },
-        "power_hours": {
-          "name": "Ore di avvio"
-        },
-        "qemu_on": {
-          "name": "Macchine virtuali in funzione",
-          "state_attributes": {
-            "qemu_on_list": {
-              "name": "Lista macchine virtuali"
-            }
-          }
-        },
-        "status_raw": {
-          "name": "Stato",
-          "state": {
-            "internal-error": "Errore interno",
-            "prelaunch": "Pre launcio",
-            "paused": "In Pausa",
-            "stopped": "Fermo",
-            "suspended": "Sospeso",
-            "running": "In esecuzione",
-            "shutdown": "",
-            "io-error": "",
-            "guest-panicked": "",
-            "watchdog": "",
-            "inmigrate": "",
-            "postmigrate": "",
-            "finish-migrate": "",
-            "restore-vm": "",
-            "save-vm": "",
-            "debug": "",
-            "colo": ""
-          }
-        },
-        "swap_free": {
-          "name": "Swap libera"
-        },
-        "swap_free_perc": {
-          "name": "Percentuale Swap libera"
-        },
-        "swap_total": {
-          "name": "Swap totale"
-        },
-        "swap_used": {
-          "name": "Swap usata"
-        },
-        "swap_used_perc": {
-          "name": "Percentuale Swap usata"
-        },
-        "temperature": {
-          "name": "Temperatura"
-        },
-        "updates_total": {
-          "name": "Aggiornamenti totali",
-          "state_attributes": {
-            "updates_list": {
-              "name": "Lista aggiornamenti"
-            }
-          }
-        },
-        "uptime": {
-          "name": "Ultimo avvio"
-        },
-        "backup_last": {
-          "name": "",
-          "state_attributes": {
-            "status": {
-              "name": ""
-            },
-            "guests": {
-              "name": ""
-            },
-            "user": {
-              "name": ""
-            }
-          }
-        },
-        "backup_duration": {
-          "name": ""
-        },
-        "node_status": {
-          "name": "",
-          "state": {
-            "online": "",
-            "offline": "",
-            "unknown": ""
-          }
-        }
-      },
-      "update": {
-        "node_update": {
-          "name": ""
-        }
-      }
-    },
-    "selector": {
-      "realm": {
-        "options": {
-          "pam": "",
-          "pve": ""
-        }
-      },
-      "backup_mode": {
-        "options": {
-          "snapshot": "",
-          "suspend": "",
-          "stop": ""
-        }
-      },
-      "update_interval": {
-        "options": {
-          "30": "",
-          "45": "",
-          "60": "",
-          "90": "",
-          "120": ""
-        }
-      },
-      "entity_id_scheme": {
-        "options": {
-          "standard": "",
-          "extended": ""
-        }
-      },
-      "backup_compress": {
-        "options": {
-          "zstd": "",
-          "gzip": "",
-          "lzo": "",
-          "0": ""
-        }
-      }
-    },
-    "services": {
-      "backup": {
-        "name": "",
-        "description": "",
-        "fields": {
-          "node": {
-            "name": "",
-            "description": ""
-          },
-          "vmid": {
-            "name": "",
-            "description": ""
-          },
-          "all": {
-            "name": "",
-            "description": ""
-          },
-          "storage": {
-            "name": "",
-            "description": ""
-          },
-          "mode": {
-            "name": "",
-            "description": ""
-          },
-          "compress": {
-            "name": "",
-            "description": ""
-          },
-          "notes": {
-            "name": "",
-            "description": ""
-          },
-          "skip_if_running": {
-            "name": "",
-            "description": ""
-          }
-        }
-      }
-    },
-    "exceptions": {
-      "backup_nothing_selected": {
-        "message": ""
-      },
-      "backup_target_not_supported": {
-        "message": ""
-      },
-      "backup_target_unknown": {
-        "message": ""
-      },
-      "backup_unknown_guest": {
-        "message": ""
-      },
-      "backup_notes_need_storage": {
-        "message": ""
-      },
-      "backup_unknown_node": {
-        "message": ""
-      },
-      "backup_refused": {
-        "message": ""
-      },
-      "backup_unreachable": {
-        "message": ""
-      }
     }
 }
