@@ -21,15 +21,15 @@
             "lxc": "Linux 容器 (LXC)",
             "storage": "存储",
             "disks_enable": "启用物理磁盘监控",
-            "auto_discovery": "Track everything automatically",
-            "entity_id_scheme": "Entity id scheme",
-            "entity_id_prefix": "Prefix for the extended scheme"
+            "auto_discovery": "自动跟踪全部资源",
+            "entity_id_scheme": "实体 ID 方案",
+            "entity_id_prefix": "扩展方案的 ID 前缀"
           },
           "data_description": {
             "disks_enable": "若使用磁盘休眠功能，请禁用此选项以避免意外唤醒磁盘。",
-            "auto_discovery": "Track every node, virtual machine, container and storage the credentials can see, and follow the cluster from then on: whatever is added is picked up, whatever is removed is dropped. The selection above is ignored while this is on. Templates are never tracked.",
-            "entity_id_scheme": "Standard: Home Assistant's device then name, `qemu_win11_108_cpu_used`. Extended: prefix, kind, id, name, item - `pve_qemu_108_win11_cpu_used` - so a search or a recorder filter catches everything by the prefix and a list sorts by id. Applies to entities created from now on; ids that exist keep them.",
-            "entity_id_prefix": "The first part of every entity id under the extended scheme; `pve` unless you choose otherwise. Not used by the standard scheme."
+            "auto_discovery": "跟踪该凭据可见的每个节点、虚拟机、容器和存储，并从此跟随集群：新增的会被纳入，移除的会被剔除。此项开启时会忽略上面的选择。模板永远不会被跟踪。",
+            "entity_id_scheme": "标准：Home Assistant 的设备名后接实体名，如 `qemu_win11_108_cpu_used`。扩展：前缀、类型、ID、名称、项目，如 `pve_qemu_108_win11_cpu_used`——这样用前缀搜索或用记录器过滤就能覆盖全部实体，列表也会按 ID 排序。仅对今后创建的实体生效；已存在的 ID 保持不变。",
+            "entity_id_prefix": "扩展方案下每个实体 ID 的第一段，默认 `pve`，可自行指定。标准方案不使用此项。"
           }
         },
         "reauth_confirm": {
@@ -61,7 +61,7 @@
         "general_error": "发生未知错误，请查看日志或稍后重试",
         "invalid_port": "端口号无效，请输入 1-65535 之间的数字",
         "host_is_url": "只填写主机名或地址，不要带 https:// 或路径",
-        "nodes_required": "Pick at least one node, or turn on Track everything automatically.",
+        "nodes_required": "请至少选择一个节点，或开启「自动跟踪全部资源」。",
         "ssl_rejection": "SSL 证书验证失败，请确保证书有效或禁用验证"
       },
       "abort": {
@@ -109,24 +109,24 @@
         "description": "{platform} 的 {integration} 集成 YAML 配置方式已弃用，将在 {version} 版本中移除。\n\n请解决导入问题并从 `configuration.yaml` 中删除 YAML 配置。"
       },
       "resources_nonexistent": {
-        "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
-        "title": "{count} tracked resource(s) not found on {host}"
+        "description": "这些资源正在被跟踪，但 `{host}:{port}` 上的集群并未列出它们。请在集成选项中移除它们——如果它们确实存在，可能是用户 `{user}` 缺少查看权限，每项后面已注明：\n\n{items}",
+        "title": "{count} 个被跟踪的资源在 {host} 上未找到"
       },
       "no_permissions": {
         "description": "用户 `{user}` 缺少访问所有功能所需的权限。\n\n以下功能无法访问：\n`{errors}`\n\n请参考文档检查用户权限设置。",
         "title": "用户 `{user}` 权限不足"
       },
       "resources_forbidden": {
-        "description": "User `{user}` may not read these resources. Grant the privilege noted after each one, on the path shown or one above it, and reload the integration:\n\n{items}\n\nThe permissions documentation lists the roles the integration needs.",
-        "title": "{count} resource(s) not readable by `{user}`"
+        "description": "用户 `{user}` 可能无权读取这些资源。请在所示路径或其上一级路径授予每项后面注明的权限，然后重新加载集成：\n\n{items}\n\n权限文档中列出了该集成所需的角色。",
+        "title": "有 {count} 个资源无法被 `{user}` 读取"
       },
       "guest_agent_fsinfo_forbidden": {
         "description": "User `{user}` may not query the QEMU guest agent of these VMs: {vms}.\n\nTheir disk usage falls back to what the host sees - for most VMs that is nothing. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. The built-in `PVEAuditor` role carries it. Grant it and reload the integration.",
-        "title": "Guest agent not readable"
+        "title": "客户机代理不可读取"
       },
       "guest_agent_file_forbidden": {
-        "description": "User `{user}` may not read files through the QEMU guest agent of these VMs: {vms}.\n\nTheir guest file sensor cannot be created. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. Grant it and reload the integration, or clear the file path in the integration options.",
-        "title": "Guest file not readable"
+        "description": "用户 `{user}` 可能无权通过以下虚拟机的 QEMU 客户机代理读取文件：{vms}。\n\n它们的客户机文件传感器无法创建。读取该文件需要在这些虚拟机上或其上一级路径拥有：\n* `{permission}`\n\n在 Proxmox VE 8 上，该权限改为 `VM.Monitor`。授予该权限并重新加载集成，或清除集成选项中的文件路径。",
+        "title": "客户机文件不可读取"
       },
       "resource_command_forbiden": {
         "description": "用户 `{user}` 没有足够权限对资源 `{resource}` 执行命令 `{command}`。\n\n所需权限提示：\n* `{permission}`\n\n请检查文档中的权限要求并调整用户权限。",
@@ -139,8 +139,8 @@
           "menu_options": {
             "host_auth": "修改主机认证信息",
             "change_expose": "管理接入的资源",
-            "advanced": "Advanced configuration: polling, physical disks, tasks, updates, backups, entity ids",
-            "cluster_ha_auth": "Optional: cluster HA administration (advanced)"
+            "advanced": "高级配置：轮询、物理磁盘、任务、更新、备份、实体 ID",
+            "cluster_ha_auth": "可选：集群 HA 管理（高级）"
           }
         },
         "host_auth": {
@@ -154,16 +154,16 @@
           "description": "更新 Proxmox 主机认证信息"
         },
         "cluster_ha_auth": {
-          "description": "Optional and separate from the main credentials above. Enables the Arm HA / Disarm HA buttons and a per-VM/CT \"HA managed\" sensor. These require Sys.Console and Sys.Audit permissions on the Proxmox root path ('/') — significantly broader than anything else this integration needs, and enough to affect the whole cluster's HA fencing behavior. Only fill this in if you understand and accept that risk; leave every field empty to leave these features disabled.",
+          "description": "此项可选，且与上面的主要凭据相互独立。它会启用「启用 HA」/「停用 HA」按钮，以及每个虚拟机/容器的「HA 受管」传感器。这需要在 Proxmox 根路径（'/'）上拥有 Sys.Console 和 Sys.Audit 权限——远超本集成的其他任何需求，且足以影响整个集群的 HA fencing 行为。只有在你理解并接受该风险时才填写；所有字段留空即可让这些功能保持关闭。",
           "data": {
-            "ha_admin_username": "Username",
-            "ha_admin_token_name": "Token name",
-            "ha_admin_password": "Password or token value",
-            "ha_admin_realm": "Realm"
+            "ha_admin_username": "用户名",
+            "ha_admin_token_name": "API 令牌名称",
+            "ha_admin_password": "密码或令牌值",
+            "ha_admin_realm": "认证域"
           },
           "data_description": {
-            "ha_admin_username": "Leave empty (along with the fields below) to disable the Arm/Disarm HA buttons and the HA managed sensor.",
-            "ha_admin_password": "Needs Sys.Console (arm/disarm) and Sys.Audit (HA resource list) on '/' — not the scoped permissions recommended for the main integration user."
+            "ha_admin_username": "留空（连同下面的字段一起）即可关闭「启用/停用 HA」按钮和「HA 受管」传感器。",
+            "ha_admin_password": "需要在 '/' 上拥有 Sys.Console（启用/停用）和 Sys.Audit（HA 资源列表）权限——而不是推荐给主集成用户的那套受限权限。"
           }
         },
         "change_expose": {
@@ -173,34 +173,34 @@
             "nodes": "节点",
             "qemu": "虚拟机 (QEMU)",
             "storage": "存储",
-            "auto_discovery": "Track everything automatically"
+            "auto_discovery": "自动跟踪全部资源"
           },
           "data_description": {
-            "auto_discovery": "Track every node, virtual machine, container and storage the credentials can see, and follow the cluster from then on: whatever is added is picked up, whatever is removed is dropped. The selection above is ignored while this is on. Templates are never tracked."
+            "auto_discovery": "跟踪该凭据可见的每个节点、虚拟机、容器和存储，并从此跟随集群：新增的会被纳入，移除的会被剔除。此项开启时会忽略上面的选择。模板永远不会被跟踪。"
           }
         },
         "advanced": {
-          "title": "Advanced configuration",
-          "description": "What is read besides the basics, how often, and how entities are named. Every field has a default a setup runs fine on.",
+          "title": "高级配置",
+          "description": "除基础信息外还读取什么、多久读取一次，以及实体如何命名。每个字段都有默认值，按默认设置即可正常运行。",
           "data": {
             "disks_enable": "启用物理磁盘监控",
             "tasks_enable": "监控任务失败",
-            "updates_enable": "Monitor package updates",
-            "update_interval": "Polling interval",
-            "guest_file_path": "Guest file path to monitor (QEMU, requires guest agent)",
-            "backup_storage": "Backup storage for the backup buttons",
-            "entity_id_scheme": "Entity id scheme",
-            "entity_id_prefix": "Prefix for the extended scheme"
+            "updates_enable": "监控软件包更新",
+            "update_interval": "轮询间隔",
+            "guest_file_path": "要监控的客户机文件路径（QEMU，需要客户机代理）",
+            "backup_storage": "备份按钮使用的备份存储",
+            "entity_id_scheme": "实体 ID 方案",
+            "entity_id_prefix": "扩展方案的 ID 前缀"
           },
           "data_description": {
             "disks_enable": "若使用磁盘休眠功能，请禁用此选项以避免意外唤醒磁盘。",
             "tasks_enable": "监测并报告过去 24 小时内选定节点的失败任务。",
-            "updates_enable": "Read the pending package upgrades of each node into an update entity and a count sensor. Needs Sys.Modify on the node; switch this off to run without that privilege - or without the entities.",
-            "update_interval": "How often nodes, guests, storage and backups are read. 60 seconds unless changed; Proxmox itself refreshes guest figures about every 10 seconds. Certificates, subscriptions and Ceph are read hourly, failed tasks every five minutes, whatever is set here.",
-            "guest_file_path": "Absolute path of a file inside each tracked QEMU guest to read via the guest agent and expose as a sensor. Leave empty to disable. Requires the QEMU guest agent to be running in the guest.",
-            "backup_storage": "Where the \"Back up now\" and \"Back up all\" buttons write their backups (snapshot mode). The buttons exist only while a storage is picked here and the credentials hold VM.Backup. Storages that accept backups are listed; any other name can be typed in.",
-            "entity_id_scheme": "Standard: Home Assistant's device then name, `qemu_win11_108_cpu_used`. Extended: prefix, kind, id, name, item - `pve_qemu_108_win11_cpu_used` - so a search or a recorder filter catches everything by the prefix and a list sorts by id. Applies to entities created from now on; ids that exist keep them.",
-            "entity_id_prefix": "The first part of every entity id under the extended scheme; `pve` unless you choose otherwise. Not used by the standard scheme."
+            "updates_enable": "把每个节点待安装的软件包更新读入一个更新实体和一个计数传感器。需要在节点上拥有 Sys.Modify 权限；关闭此项即可在没有该权限——或不需要这些实体——的情况下运行。",
+            "update_interval": "读取节点、客户机、存储和备份的频率。默认 60 秒；Proxmox 自身约每 10 秒刷新一次客户机数据。证书、订阅和 Ceph 每小时读取一次，失败任务每五分钟一次，不受此处设置影响。",
+            "guest_file_path": "每个被跟踪的 QEMU 客户机内某个文件的绝对路径，通过客户机代理读取并作为传感器公开。留空则禁用。需要客户机内运行 QEMU 客户机代理。",
+            "backup_storage": "「立即备份」和「批量备份」按钮写入备份的位置（快照模式）。只有在此处选择了存储且凭据具备 VM.Backup 权限时，这些按钮才会存在。列表中是接受备份的存储；也可以手动输入其他名称。",
+            "entity_id_scheme": "标准：Home Assistant 的设备名后接实体名，如 `qemu_win11_108_cpu_used`。扩展：前缀、类型、ID、名称、项目，如 `pve_qemu_108_win11_cpu_used`——这样用前缀搜索或用记录器过滤就能覆盖全部实体，列表也会按 ID 排序。仅对今后创建的实体生效；已存在的 ID 保持不变。",
+            "entity_id_prefix": "扩展方案下每个实体 ID 的第一段，默认 `pve`，可自行指定。标准方案不使用此项。"
           }
         }
       },
@@ -230,13 +230,13 @@
           "name": "状态"
         },
         "backup_running": {
-          "name": "Backup running",
+          "name": "备份进行中",
           "state_attributes": {
             "running_since": {
-              "name": "Started"
+              "name": "开始时间"
             },
             "running_guests": {
-              "name": "Guests"
+              "name": "客户机"
             }
           }
         },
@@ -244,58 +244,58 @@
           "name": "健康状态"
         },
         "locked": {
-          "name": "Locked"
+          "name": "已锁定"
         },
         "guest_agent": {
-          "name": "Guest agent"
+          "name": "客户机代理"
         },
         "update_avail": {
           "name": "可用更新"
         },
         "ha_managed": {
-          "name": "HA managed"
+          "name": "HA 受管"
         },
         "replication_failing": {
-          "name": "Replication failing"
+          "name": "复制失败"
         },
         "cluster_quorate": {
-          "name": "Quorate"
+          "name": "达到法定人数"
         },
         "ha_crm_master_stale": {
-          "name": "CRM master stale"
+          "name": "CRM 主节点过期"
         },
         "storage_active": {
-          "name": "Storage active",
+          "name": "存储活动",
           "state": {
-            "on": "Active",
-            "off": "Inactive"
+            "on": "活动",
+            "off": "非活动"
           }
         },
         "storage_enabled": {
-          "name": "Storage enabled",
+          "name": "存储已启用",
           "state": {
-            "on": "Enabled",
-            "off": "Disabled"
+            "on": "已启用",
+            "off": "已禁用"
           }
         },
         "storage_shared": {
-          "name": "Storage shared",
+          "name": "存储共享",
           "state": {
-            "on": "Shared",
-            "off": "Not shared"
+            "on": "共享",
+            "off": "未共享"
           }
         },
         "backup_status": {
-          "name": "Backup status",
+          "name": "备份状态",
           "state_attributes": {
             "status": {
-              "name": "Status"
+              "name": "状态"
             },
             "guests": {
-              "name": "Guests"
+              "name": "客户机"
             },
             "user": {
-              "name": "User"
+              "name": "用户"
             }
           }
         }
@@ -320,7 +320,7 @@
           "name": "停止"
         },
         "unlock": {
-          "name": "Unlock"
+          "name": "解锁"
         },
         "resume": {
           "name": "恢复"
@@ -335,22 +335,22 @@
           "name": "网络唤醒"
         },
         "arm_ha": {
-          "name": "Arm HA"
+          "name": "启用 HA"
         },
         "disarm_ha": {
-          "name": "Disarm HA"
+          "name": "停用 HA"
         },
         "suspend_all": {
-          "name": "Suspend all"
+          "name": "批量挂起"
         },
         "snapshot": {
-          "name": "Create snapshot"
+          "name": "创建快照"
         },
         "backup": {
-          "name": "Back up now"
+          "name": "立即备份"
         },
         "backup_all": {
-          "name": "Back up all"
+          "name": "批量备份"
         }
       },
       "sensor": {
@@ -358,53 +358,53 @@
           "name": "CPU 使用率",
           "state_attributes": {
             "cpus": {
-              "name": "Cores"
+              "name": "核心数"
             }
           }
         },
         "cpu_of_host": {
-          "name": "CPU used of host"
+          "name": "主机 CPU 使用率"
         },
         "pressure_cpu_some": {
-          "name": "CPU pressure"
+          "name": "CPU 压力"
         },
         "pressure_cpu_full": {
-          "name": "CPU pressure stalled"
+          "name": "CPU 压力停滞"
         },
         "pressure_io_some": {
-          "name": "IO pressure"
+          "name": "IO 压力"
         },
         "pressure_io_full": {
-          "name": "IO pressure stalled"
+          "name": "IO 压力停滞"
         },
         "pressure_memory_some": {
-          "name": "Memory pressure"
+          "name": "内存压力"
         },
         "pressure_memory_full": {
-          "name": "Memory pressure stalled"
+          "name": "内存压力停滞"
         },
         "memory_of_host": {
-          "name": "Memory used on host"
+          "name": "主机内存使用量"
         },
         "ip_address": {
-          "name": "IP address",
+          "name": "IP 地址",
           "state_attributes": {
             "ip_addresses": {
-              "name": "IP addresses"
+              "name": "IP 地址"
             },
             "interfaces": {
-              "name": "Interfaces"
+              "name": "网卡"
             }
           }
         },
         "snapshots": {
-          "name": "Snapshots",
+          "name": "快照",
           "state_attributes": {
             "snapshot_names": {
-              "name": "Snapshot names"
+              "name": "快照名称"
             },
             "snapshot_latest": {
-              "name": "Latest snapshot"
+              "name": "最新快照"
             },
             "snapshot_oldest": {
               "name": "最早快照"
@@ -412,22 +412,22 @@
           }
         },
         "cpus": {
-          "name": "CPUs"
+          "name": "CPU 核心数"
         },
         "load_1m": {
-          "name": "Load average 1 min"
+          "name": "1 分钟平均负载"
         },
         "load_5m": {
-          "name": "Load average 5 min"
+          "name": "5 分钟平均负载"
         },
         "load_15m": {
-          "name": "Load average 15 min"
+          "name": "15 分钟平均负载"
         },
         "io_wait": {
-          "name": "IO delay"
+          "name": "IO 延迟"
         },
         "version": {
-          "name": "Version"
+          "name": "版本"
         },
         "disk_free": {
           "name": "可用磁盘空间"
@@ -465,159 +465,159 @@
           }
         },
         "guest_file_content": {
-          "name": "Guest file content",
+          "name": "客户机文件内容",
           "state_attributes": {
             "guest_file_path": {
-              "name": "Guest file path"
+              "name": "客户机文件路径"
             },
             "guest_file_content": {
-              "name": "Guest file content"
+              "name": "客户机文件内容"
             }
           }
         },
         "ceph_health": {
-          "name": "Ceph health",
+          "name": "Ceph 健康状态",
           "state": {
-            "ok": "OK",
-            "warning": "Warning",
-            "error": "Error"
+            "ok": "正常",
+            "warning": "警告",
+            "error": "错误"
           },
           "state_attributes": {
             "checks": {
-              "name": "Checks"
+              "name": "检查项"
             }
           }
         },
         "ceph_used": {
-          "name": "Ceph used"
+          "name": "Ceph 已用空间"
         },
         "ceph_total": {
-          "name": "Ceph total"
+          "name": "Ceph 总空间"
         },
         "ceph_used_perc": {
-          "name": "Ceph used percentage"
+          "name": "Ceph 使用百分比"
         },
         "cluster_nodes_online": {
-          "name": "Nodes online",
+          "name": "在线节点",
           "state_attributes": {
             "nodes_total": {
-              "name": "Nodes"
+              "name": "节点"
             },
             "nodes_offline": {
-              "name": "Nodes offline"
+              "name": "离线节点"
             }
           }
         },
         "cluster_qemu_running": {
-          "name": "Virtual machines running",
+          "name": "运行中的虚拟机",
           "state_attributes": {
             "qemu_total": {
-              "name": "Virtual machines"
+              "name": "虚拟机"
             }
           }
         },
         "cluster_lxc_running": {
-          "name": "Containers running",
+          "name": "运行中的容器",
           "state_attributes": {
             "lxc_total": {
-              "name": "Containers"
+              "name": "容器"
             }
           }
         },
         "cluster_cpu_used": {
-          "name": "CPU used"
+          "name": "集群 CPU 使用率"
         },
         "cluster_memory_used_perc": {
-          "name": "Memory used percentage"
+          "name": "集群内存使用率"
         },
         "cluster_memory_used": {
-          "name": "Memory used"
+          "name": "集群已用内存"
         },
         "cluster_memory_total": {
-          "name": "Memory total"
+          "name": "集群内存总量"
         },
         "certificate_expires": {
-          "name": "Certificate expires",
+          "name": "证书到期",
           "state_attributes": {
             "filename": {
-              "name": "File"
+              "name": "文件"
             },
             "subject": {
-              "name": "Subject"
+              "name": "主体"
             },
             "issuer": {
-              "name": "Issuer"
+              "name": "签发者"
             }
           }
         },
         "guests_without_backup": {
-          "name": "Guests without backup",
+          "name": "未备份的客户机",
           "state_attributes": {
             "guests": {
-              "name": "Guests"
+              "name": "客户机"
             }
           }
         },
         "replication_last_sync": {
-          "name": "Replication last sync",
+          "name": "复制最近同步",
           "state_attributes": {
             "jobs": {
-              "name": "Jobs"
+              "name": "任务"
             }
           }
         },
         "subscription_status": {
-          "name": "Subscription",
+          "name": "订阅",
           "state": {
-            "new": "New",
-            "notfound": "None",
-            "active": "Active",
-            "invalid": "Invalid",
-            "expired": "Expired",
-            "suspended": "Suspended"
+            "new": "新购",
+            "notfound": "无",
+            "active": "有效",
+            "invalid": "无效",
+            "expired": "已过期",
+            "suspended": "已暂停"
           },
           "state_attributes": {
             "level": {
-              "name": "Level"
+              "name": "级别"
             },
             "product": {
-              "name": "Product"
+              "name": "产品"
             },
             "next_due": {
-              "name": "Next due"
+              "name": "下次到期"
             }
           }
         },
         "ha_armed_state": {
-          "name": "HA armed state",
+          "name": "HA 启用状态",
           "state": {
-            "armed": "Armed",
-            "standby": "Standby",
-            "disarming": "Disarming",
-            "disarmed": "Disarmed"
+            "armed": "已启用",
+            "standby": "待机",
+            "disarming": "停用中",
+            "disarmed": "已停用"
           },
           "state_attributes": {
             "resource_mode": {
-              "name": "Resource mode"
+              "name": "资源模式"
             }
           }
         },
         "ha_crm_master": {
-          "name": "CRM master"
+          "name": "CRM 主节点"
         },
         "ha_crm_master_last_seen": {
-          "name": "CRM master last seen"
+          "name": "CRM 主节点最后出现"
         },
         "ha_resources_error": {
-          "name": "HA resources in error",
+          "name": "出错的 HA 资源",
           "state_attributes": {
             "ha_resources_error_list": {
-              "name": "Resources in error"
+              "name": "出错资源"
             }
           }
         },
         "ha_resources_total": {
-          "name": "HA resources"
+          "name": "HA 资源"
         },
         "life_left": {
           "name": "剩余寿命"
@@ -670,7 +670,7 @@
           "name": "节点",
           "state_attributes": {
             "nodes": {
-              "name": "Nodes"
+              "name": "节点"
             }
           }
         },
@@ -700,17 +700,17 @@
             "stopped": "已停止",
             "suspended": "已挂起",
             "running": "运行中",
-            "shutdown": "Shutting down",
-            "io-error": "I/O error",
-            "guest-panicked": "Guest panicked",
-            "watchdog": "Watchdog",
-            "inmigrate": "Incoming migration",
-            "postmigrate": "Migrated away",
-            "finish-migrate": "Finishing migration",
-            "restore-vm": "Restoring",
-            "save-vm": "Saving state",
-            "debug": "Debug",
-            "colo": "COLO"
+            "shutdown": "正在关机",
+            "io-error": "I/O 错误",
+            "guest-panicked": "客户机内核崩溃",
+            "watchdog": "看门狗",
+            "inmigrate": "迁入中",
+            "postmigrate": "已迁出",
+            "finish-migrate": "正在完成迁移",
+            "restore-vm": "正在恢复",
+            "save-vm": "正在保存状态",
+            "debug": "调试",
+            "colo": ""
           }
         },
         "swap_free": {
@@ -743,139 +743,139 @@
           "name": "运行时长"
         },
         "backup_last": {
-          "name": "Last backup",
+          "name": "最近备份",
           "state_attributes": {
             "status": {
-              "name": "Status"
+              "name": "状态"
             },
             "guests": {
-              "name": "Guests"
+              "name": "客户机"
             },
             "user": {
-              "name": "User"
+              "name": "用户"
             }
           }
         },
         "backup_duration": {
-          "name": "Backup duration"
+          "name": "备份耗时"
         },
         "node_status": {
-          "name": "Status",
+          "name": "状态",
           "state": {
-            "online": "Online",
-            "offline": "Offline",
-            "unknown": "Unknown"
+            "online": "在线",
+            "offline": "离线",
+            "unknown": "未知"
           }
         }
       },
       "update": {
         "node_update": {
-          "name": "Software update"
+          "name": "软件更新"
         }
       }
     },
     "selector": {
       "realm": {
         "options": {
-          "pam": "pam - Linux PAM standard authentication",
-          "pve": "pve - Proxmox VE authentication server"
+          "pam": "pam - Linux PAM 标准认证",
+          "pve": "pve - Proxmox VE 认证服务器"
         }
       },
       "backup_mode": {
         "options": {
-          "snapshot": "Snapshot",
-          "suspend": "Suspend",
-          "stop": "Stop"
+          "snapshot": "快照",
+          "suspend": "挂起",
+          "stop": "停止"
         }
       },
       "update_interval": {
         "options": {
-          "30": "30 seconds",
-          "45": "45 seconds",
-          "60": "60 seconds (default)",
-          "90": "90 seconds",
-          "120": "2 minutes"
+          "30": "30 秒",
+          "45": "45 秒",
+          "60": "60 秒（默认）",
+          "90": "90 秒",
+          "120": "2 分钟"
         }
       },
       "entity_id_scheme": {
         "options": {
-          "standard": "Standard - device then name (Home Assistant default)",
-          "extended": "Extended - prefix, kind, id, name, item"
+          "standard": "标准 - 设备名后接实体名（Home Assistant 默认）",
+          "extended": "扩展 - 前缀、类型、ID、名称、项目"
         }
       },
       "backup_compress": {
         "options": {
-          "zstd": "zstd",
-          "gzip": "gzip",
-          "lzo": "lzo",
-          "0": "None"
+          "zstd": "",
+          "gzip": "",
+          "lzo": "",
+          "0": "无"
         }
       }
     },
     "services": {
       "backup": {
-        "name": "Back up guests",
-        "description": "Starts backup runs (vzdump) for the targeted guests, nodes or cluster - or for the node and guest ids named. One run per node; returns their task ids.",
+        "name": "备份客户机",
+        "description": "为指定的客户机、节点或集群启动备份（vzdump）——或为指定的节点与客户机 ID。每个节点一次运行；返回其任务 ID。",
         "fields": {
           "node": {
-            "name": "Node",
-            "description": "A node to back up on, by name. Not needed when devices are targeted or guests are named: their node is looked up."
+            "name": "节点",
+            "description": "按名称指定要在其上备份的节点。当以设备为目标或指定了客户机时无需填写：会自动查找它们所属的节点。"
           },
           "vmid": {
-            "name": "Guests",
-            "description": "IDs of VMs and containers to back up, wherever in the cluster they live."
+            "name": "客户机",
+            "description": "要备份的虚拟机和容器 ID，无论它们位于集群何处。"
           },
           "all": {
-            "name": "All",
-            "description": "Back up every guest the node hosts - on the named node, or on every tracked node when none is named or targeted."
+            "name": "全部",
+            "description": "备份该节点承载的所有客户机——在指定节点上，或在未指定节点、未定向时对所有被跟踪的节点。"
           },
           "storage": {
-            "name": "Storage",
-            "description": "Where to store the backup. Defaults to the storage picked for the backup buttons in the integration options, or to the node's own default."
+            "name": "存储",
+            "description": "备份的存放位置。默认使用集成选项中为备份按钮选定的存储，或节点自身的默认值。"
           },
           "mode": {
-            "name": "Mode",
-            "description": "How to freeze the guest: snapshot (no downtime), suspend, or stop."
+            "name": "模式",
+            "description": "如何冻结客户机：快照（不停机）、挂起或停止。"
           },
           "compress": {
-            "name": "Compression",
-            "description": "zstd, gzip, lzo, or none. Defaults to the node's setting."
+            "name": "压缩",
+            "description": "zstd、gzip、lzo 或无。默认为节点的设置。"
           },
           "notes": {
-            "name": "Notes",
-            "description": "Notes template for the backup, for example {{guestname}}."
+            "name": "备注",
+            "description": "备份的备注模板，例如 {{guestname}}。"
           },
           "skip_if_running": {
-            "name": "Skip if running",
-            "description": "Leave a node out while a backup is already running on it, instead of queuing behind it."
+            "name": "运行中则跳过",
+            "description": "当节点上已有备份在运行时跳过该节点，而不是排队等待。"
           }
         }
       }
     },
     "exceptions": {
       "backup_nothing_selected": {
-        "message": "Target a guest, node or cluster device, name a guest or node, or turn on 'All'."
+        "message": "请指定一个客户机、节点或集群设备作为目标，或指明客户机/节点名称，或开启「全部」。"
       },
       "backup_target_not_supported": {
-        "message": "{device} cannot be backed up; target a guest, a node or the cluster."
+        "message": "{device} 无法备份；请指定客户机、节点或集群作为目标。"
       },
       "backup_target_unknown": {
-        "message": "Device {device} does not exist."
+        "message": "设备 {device} 不存在。"
       },
       "backup_unknown_guest": {
-        "message": "No configured Proxmox VE integration tracks guest {vmid}."
+        "message": "没有已配置的 Proxmox VE 集成跟踪客户机 {vmid}。"
       },
       "backup_notes_need_storage": {
-        "message": "Notes can only be set together with a storage; Proxmox refuses the template without one."
+        "message": "备注只能与存储一起设置；没有存储时 Proxmox 会拒绝该模板。"
       },
       "backup_unknown_node": {
-        "message": "No configured Proxmox VE integration tracks node {node}."
+        "message": "没有已配置的 Proxmox VE 集成跟踪节点 {node}。"
       },
       "backup_refused": {
-        "message": "Proxmox refused to start the backup on {node}: {error}"
+        "message": "Proxmox 拒绝在 {node} 上启动备份：{error}"
       },
       "backup_unreachable": {
-        "message": "Node {node} could not be reached to start the backup: {error}"
+        "message": "无法连接节点 {node} 以启动备份：{error}"
       }
     }
 }
