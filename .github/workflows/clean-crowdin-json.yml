@@ -1,0 +1,41 @@
+name: Clean Empty Crowdin Keys
+
+on:
+  push:
+    branches:
+      - crowdin_translations
+    paths:
+      - 'locales/*.json' # Ajuste para o caminho dos seus arquivos
+
+permissions:
+  contents: write
+
+jobs:
+  clean-json:
+    # Evita loop infinito ignorando commits feitos pelo próprio GitHub Actions
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout crowdin_translations
+        uses: actions/checkout@v4
+        with:
+          ref: crowdin_translations
+
+      - name: Remove empty string keys from JSON
+        run: |
+          for file in locales/*.json; do
+            if [[ "$(basename "$file")" != "en.json" ]]; then
+              echo "Limpando $file..."
+              jq 'walk(if type == "object" then with_entries(select(.value != "" and .value != {})) else . end)' "$file" > "${file}.tmp"
+              mv "${file}.tmp" "$file"
+            fi
+          done
+
+      - name: Commit cleaned files
+        run: |
+          git config --local user.email "github-actions[bot]@://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add locales/*.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "chore(i18n): remove empty untranslated keys"
+          git push
