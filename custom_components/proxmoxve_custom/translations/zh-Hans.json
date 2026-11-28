@@ -710,7 +710,7 @@
             "restore-vm": "正在恢复",
             "save-vm": "正在保存状态",
             "debug": "调试",
-            "colo": ""
+            "colo": "COLO"
           }
         },
         "swap_free": {
@@ -805,9 +805,9 @@
       },
       "backup_compress": {
         "options": {
-          "zstd": "",
-          "gzip": "",
-          "lzo": "",
+          "zstd": "zstd",
+          "gzip": "gzip",
+          "lzo": "lzo",
           "0": "无"
         }
       }
