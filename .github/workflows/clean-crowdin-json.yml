@@ -5,7 +5,7 @@ on:
     branches:
       - crowdin_translations
     paths:
-      - 'locales/*.json' # Ajuste para o caminho dos seus arquivos
+      - 'custom_components/proxmoxve_custom/translations/*.json' # Ajuste para o caminho dos seus arquivos
 
 permissions:
   contents: write
