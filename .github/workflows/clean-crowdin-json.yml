@@ -12,21 +12,36 @@ permissions:
 
 jobs:
   clean-json:
-    if: github.actor != 'github-actions[bot]'
+    # Run only if the PR comes from the crowdin_translations branch and is not triggered by the bot itself
+    if: github.head_ref == 'crowdin_translations' && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout crowdin_translations
+      - name: Checkout PR branch
         uses: actions/checkout@v4
         with:
-          ref: crowdin_translations
+          ref: ${{ github.head_ref }}
 
-      - name: Remove empty string keys from JSON
+      - name: Remove empty keys from JSON files
         run: |
           for file in custom_components/proxmoxve_custom/translations/*.json; do
+            # Skip the English source file
             if [[ "$(basename "$file")" != "en.json" ]]; then
-              echo "Cleaning $file..."
-              jq 'walk(if type == "object" then with_entries(select(.value != "" and .value != {})) else . end)' "$file" > "${file}.tmp"
+              echo "Cleaning file: $file..."
+              
+              # Recursively remove keys with empty string values "" and empty objects {}
+              jq --indent 4 '
+                def clean:
+                  walk(
+                    if type == "object" then
+                      with_entries(select(.value != "" and .value != {} and .value != null))
+                    else
+                      .
+                    end
+                  );
+                until(. == clean; clean)
+              ' "$file" > "${file}.tmp"
+              
               mv "${file}.tmp" "$file"
             fi
           done
@@ -36,5 +51,7 @@ jobs:
           git config --local user.email "github-actions[bot]@://github.com"
           git config --local user.name "github-actions[bot]"
           git add custom_components/proxmoxve_custom/translations/*.json
+          
+          # Commit and push only if there are actual changes
           git diff --quiet && git diff --staged --quiet || git commit -m "chore(i18n): remove empty untranslated keys"
           git push
