@@ -1,6 +1,10 @@
 {
   "domain": "proxmoxve_custom",
   "name": "Proxmox VE Custom",
+  "categories": [
+    "computers_network.monitoring",
+    "computers_network.nas_servers"
+  ],
   "codeowners": [
     "@dougiteixeira",
     "@mZ738"
