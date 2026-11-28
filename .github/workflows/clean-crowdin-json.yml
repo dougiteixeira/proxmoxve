@@ -24,7 +24,7 @@ jobs:
 
       - name: Remove empty string keys from JSON
         run: |
-          for file in locales/*.json; do
+          for file in custom_components/proxmoxve_custom/translations/*.json; do
             if [[ "$(basename "$file")" != "en.json" ]]; then
               echo "Limpando $file..."
               jq 'walk(if type == "object" then with_entries(select(.value != "" and .value != {})) else . end)' "$file" > "${file}.tmp"
@@ -36,6 +36,6 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@://github.com"
           git config --local user.name "github-actions[bot]"
-          git add locales/*.json
+          git add custom_components/proxmoxve_custom/translations/*.json
           git diff --quiet && git diff --staged --quiet || git commit -m "chore(i18n): remove empty untranslated keys"
           git push
