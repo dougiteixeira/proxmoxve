@@ -60,8 +60,8 @@
         "cant_connect": "Falha ao conectar",
         "general_error": "Erro inesperado",
         "invalid_port": "Número da porta inválida",
-        "host_is_url": "Enter only the host name or address, without https:// or a path",
-        "nodes_required": "Pick at least one node, or turn on Track everything automatically.",
+        "host_is_url": "Digite somente o nome ou endereço do host, sem https:// ou um caminho",
+        "nodes_required": "Escolha pelo menos um nó, ou ative o acompanhamento automaticamente.",
         "ssl_rejection": "Não foi possível verificar o certificado SSL"
       },
       "abort": {
@@ -110,7 +110,7 @@
       },
       "resources_nonexistent": {
         "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
-        "title": "{count} tracked resource(s) not found on {host}"
+        "title": "{count} Recurso(s) monitorado(s) não encontrado em {host}"
       },
       "no_permissions": {
         "description": "O usuário `{user}` não possui as permissões necessárias para todos os recursos.\n\nOs seguintes recursos não são acessíveis pelo usuário:\n`{errors}`\n\nVerifique as permissões do usuário conforme descrito na documentação.",
@@ -846,7 +846,7 @@
             "description": "Notes template for the backup, for example {{guestname}}."
           },
           "skip_if_running": {
-            "name": "Skip if running",
+            "name": "Ignorar se estiver executando",
             "description": "Leave a node out while a backup is already running on it, instead of queuing behind it."
           }
         }
