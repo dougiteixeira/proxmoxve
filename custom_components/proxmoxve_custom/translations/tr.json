@@ -2,880 +2,880 @@
     "config": {
       "step": {
         "host": {
-          "description": "Proxmox host information",
+          "description": "",
           "data": {
-            "host": "Host",
-            "password": "Password or token value",
-            "token_name": "Token name",
-            "port": "Port",
-            "realm": "Realm",
-            "username": "Username",
-            "verify_ssl": "Verify SSL certificate"
+            "host": "",
+            "password": "",
+            "token_name": "",
+            "port": "",
+            "realm": "",
+            "username": "",
+            "verify_ssl": ""
           }
         },
         "expose": {
-          "description": "Select the Proxmox instance nodes, Virtual Machines (QEMU), Containers (LXC) and Storages you want to expose",
+          "description": "",
           "data": {
-            "nodes": "Nodes",
-            "qemu": "Virtual Machines (QEMU)",
-            "lxc": "Linux Containers (LXC)",
-            "storage": "Storages",
+            "nodes": "",
+            "qemu": "",
+            "lxc": "",
+            "storage": "",
             "disks_enable": "Enable physical disk information",
-            "auto_discovery": "Track everything automatically",
-            "entity_id_scheme": "Entity id scheme",
-            "entity_id_prefix": "Prefix for the extended scheme"
+            "auto_discovery": "",
+            "entity_id_scheme": "",
+            "entity_id_prefix": ""
           },
           "data_description": {
             "disks_enable": "If you work with disk hibernation, you must disable this integration option so that it does not cause the disks to be reactivated unduly.",
-            "auto_discovery": "Track every node, virtual machine, container and storage the credentials can see, and follow the cluster from then on: whatever is added is picked up, whatever is removed is dropped. The selection above is ignored while this is on. Templates are never tracked.",
-            "entity_id_scheme": "Standard: Home Assistant's device then name, `qemu_win11_108_cpu_used`. Extended: prefix, kind, id, name, item - `pve_qemu_108_win11_cpu_used` - so a search or a recorder filter catches everything by the prefix and a list sorts by id. Applies to entities created from now on; ids that exist keep them.",
-            "entity_id_prefix": "The first part of every entity id under the extended scheme; `pve` unless you choose otherwise. Not used by the standard scheme."
+            "auto_discovery": "",
+            "entity_id_scheme": "",
+            "entity_id_prefix": ""
           }
         },
         "reauth_confirm": {
-          "description": "The username or password is invalid.",
-          "title": "Reauthenticate Integration",
+          "description": "",
+          "title": "",
           "data": {
-            "password": "Password or token value",
-            "username": "Username",
-            "token_name": "Token name",
-            "realm": "Realm"
+            "password": "",
+            "username": "",
+            "token_name": "",
+            "realm": ""
           }
         },
         "reconfigure": {
-          "description": "Proxmox host information",
+          "description": "",
           "data": {
-            "host": "Host",
-            "password": "Password or token value",
-            "token_name": "Token name",
-            "port": "Port",
-            "realm": "Realm",
-            "username": "Username",
-            "verify_ssl": "Verify SSL certificate"
+            "host": "",
+            "password": "",
+            "token_name": "",
+            "port": "",
+            "realm": "",
+            "username": "",
+            "verify_ssl": ""
           }
         }
       },
       "error": {
-        "auth_error": "Invalid authentication",
-        "cant_connect": "Failed to connect",
-        "general_error": "Unexpected error",
-        "invalid_port": "Invalid port number",
-        "host_is_url": "Enter only the host name or address, without https:// or a path",
-        "nodes_required": "Pick at least one node, or turn on Track everything automatically.",
-        "ssl_rejection": "Could not verify the SSL certificate"
+        "auth_error": "",
+        "cant_connect": "",
+        "general_error": "",
+        "invalid_port": "",
+        "host_is_url": "",
+        "nodes_required": "",
+        "ssl_rejection": ""
       },
       "abort": {
-        "already_configured": "Device is already configured",
-        "no_resources": "No resources were returned for this instance.",
-        "reauth_successful": "Re-authentication was successful",
-        "reconfigure_successful": "Reconfiguration completed successfully."
+        "already_configured": "",
+        "no_resources": "",
+        "reauth_successful": "",
+        "reconfigure_successful": ""
       }
     },
     "issues": {
       "import_success": {
-        "title": "{host}:{port} was imported from YAML configuration",
-        "description": "The YAML configuration of {host}:{port} instance of {integration} (`{platform}`) has been imported into the UI automatically.\n\nCan be safely removed from your `configuration.yaml` file."
+        "title": "",
+        "description": ""
       },
       "import_invalid_port": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to invalid port.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
+        "title": "",
+        "description": ""
       },
       "import_auth_error": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to authentication error.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
+        "title": "",
+        "description": ""
       },
       "import_ssl_rejection": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to SSL rejection.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
+        "title": "",
+        "description": ""
       },
       "import_cant_connect": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to connection failed.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
+        "title": "",
+        "description": ""
       },
       "import_general_error": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to unknown error.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
+        "title": "",
+        "description": ""
       },
       "import_already_configured": {
-        "title": "The instance {host}:{port} already exists in the UI, can be removed",
-        "description": "The YAML configuration of instace {host}:{port} of {integration} (`{platform}`) already exists in the UI and was ignored on import.\n\nYou must remove this configuration from your `configuration.yaml` file and restart Home Assistant."
+        "title": "",
+        "description": ""
       },
       "import_node_not_exist": {
-        "title": "Node {node} does not exist in {host}:{port}",
-        "description": "The {node} of the {host}:{port} instance of {integration} (`{platform}`) present in the YAML configuration does not exist in this instance and was ignored in the import.\n\nYou must remove this configuration from your `configuration.yaml` file and restart Home Assistant."
+        "title": "",
+        "description": ""
       },
       "yaml_deprecated": {
-        "title": "Configuration of the {integration} in YAML is deprecated",
-        "description": "Configuration of the {integration} (`{platform}`) in YAML is deprecated and should be removed in {version}.\n\nResolve the import issues and remove the YAML configuration from your `configuration.yaml` file."
+        "title": "",
+        "description": ""
       },
       "resources_nonexistent": {
-        "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
-        "title": "{count} tracked resource(s) not found on {host}"
+        "description": "",
+        "title": ""
       },
       "no_permissions": {
-        "description": "The user `{user}` does not have the required permissions for all features.\n\nThe following features are not accessible by the user:\n`{errors}`\n\nCheck the user permissions as described in the documentation.",
-        "title": "User `{user}` does not have the required permissions"
+        "description": "",
+        "title": ""
       },
       "resources_forbidden": {
-        "description": "User `{user}` may not read these resources. Grant the privilege noted after each one, on the path shown or one above it, and reload the integration:\n\n{items}\n\nThe permissions documentation lists the roles the integration needs.",
-        "title": "{count} resource(s) not readable by `{user}`"
+        "description": "",
+        "title": ""
       },
       "guest_agent_fsinfo_forbidden": {
         "description": "User `{user}` may not query the QEMU guest agent of these VMs: {vms}.\n\nTheir disk usage falls back to what the host sees - for most VMs that is nothing. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. The built-in `PVEAuditor` role carries it. Grant it and reload the integration.",
-        "title": "Guest agent not readable"
+        "title": ""
       },
       "guest_agent_file_forbidden": {
-        "description": "User `{user}` may not read files through the QEMU guest agent of these VMs: {vms}.\n\nTheir guest file sensor cannot be created. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. Grant it and reload the integration, or clear the file path in the integration options.",
-        "title": "Guest file not readable"
+        "description": "",
+        "title": ""
       },
       "resource_command_forbiden": {
-        "description": "User `{user}` does not have sufficient permissions to execute command `{command}` on resource `{resource}`.\n\nTip on required permissions:\n* `{permission}`\n\nPlease check documentation and user permissions.",
-        "title": "Permission error for `{resource}` command"
+        "description": "",
+        "title": ""
       }
     },
     "options": {
       "step": {
         "menu": {
           "menu_options": {
-            "host_auth": "Change host authentication information",
-            "change_expose": "Add or remove Nodes, VMs, Containers or Storages",
-            "advanced": "Advanced configuration: polling, physical disks, tasks, updates, backups, entity ids",
-            "cluster_ha_auth": "Optional: cluster HA administration (advanced)"
+            "host_auth": "",
+            "change_expose": "",
+            "advanced": "",
+            "cluster_ha_auth": ""
           }
         },
         "host_auth": {
           "data": {
-            "password": "Password or token value",
-            "token_name": "Token name",
-            "realm": "Realm",
-            "username": "Username",
-            "verify_ssl": "Verify SSL certificate"
+            "password": "",
+            "token_name": "",
+            "realm": "",
+            "username": "",
+            "verify_ssl": ""
           },
-          "description": "Proxmox host information"
+          "description": ""
         },
         "cluster_ha_auth": {
-          "description": "Optional and separate from the main credentials above. Enables the Arm HA / Disarm HA buttons and a per-VM/CT \"HA managed\" sensor. These require Sys.Console and Sys.Audit permissions on the Proxmox root path ('/') — significantly broader than anything else this integration needs, and enough to affect the whole cluster's HA fencing behavior. Only fill this in if you understand and accept that risk; leave every field empty to leave these features disabled.",
+          "description": "",
           "data": {
-            "ha_admin_username": "Username",
-            "ha_admin_token_name": "Token name",
-            "ha_admin_password": "Password or token value",
-            "ha_admin_realm": "Realm"
+            "ha_admin_username": "",
+            "ha_admin_token_name": "",
+            "ha_admin_password": "",
+            "ha_admin_realm": ""
           },
           "data_description": {
-            "ha_admin_username": "Leave empty (along with the fields below) to disable the Arm/Disarm HA buttons and the HA managed sensor.",
-            "ha_admin_password": "Needs Sys.Console (arm/disarm) and Sys.Audit (HA resource list) on '/' — not the scoped permissions recommended for the main integration user."
+            "ha_admin_username": "",
+            "ha_admin_password": ""
           }
         },
         "change_expose": {
           "description": "Select the Proxmox instance nodes and Virtual Machines (QEMU) and Containers (LXC) you want to expose",
           "data": {
-            "lxc": "Linux Containers (LXC)",
-            "nodes": "Nodes",
-            "qemu": "Virtual Machines (QEMU)",
-            "storage": "Storages",
-            "auto_discovery": "Track everything automatically"
+            "lxc": "",
+            "nodes": "",
+            "qemu": "",
+            "storage": "",
+            "auto_discovery": ""
           },
           "data_description": {
-            "auto_discovery": "Track every node, virtual machine, container and storage the credentials can see, and follow the cluster from then on: whatever is added is picked up, whatever is removed is dropped. The selection above is ignored while this is on. Templates are never tracked."
+            "auto_discovery": ""
           }
         },
         "advanced": {
-          "title": "Advanced configuration",
-          "description": "What is read besides the basics, how often, and how entities are named. Every field has a default a setup runs fine on.",
+          "title": "",
+          "description": "",
           "data": {
             "disks_enable": "Enable physical disk information",
-            "tasks_enable": "Monitor failed tasks",
-            "updates_enable": "Monitor package updates",
-            "update_interval": "Polling interval",
-            "guest_file_path": "Guest file path to monitor (QEMU, requires guest agent)",
-            "backup_storage": "Backup storage for the backup buttons",
-            "entity_id_scheme": "Entity id scheme",
-            "entity_id_prefix": "Prefix for the extended scheme"
+            "tasks_enable": "",
+            "updates_enable": "",
+            "update_interval": "",
+            "guest_file_path": "",
+            "backup_storage": "",
+            "entity_id_scheme": "",
+            "entity_id_prefix": ""
           },
           "data_description": {
             "disks_enable": "If you work with disk hibernation, you must disable this integration option so that it does not cause the disks to be reactivated unduly.",
             "tasks_enable": "Track and report failed tasks from the last 24 hours on selected nodes.",
-            "updates_enable": "Read the pending package upgrades of each node into an update entity and a count sensor. Needs Sys.Modify on the node; switch this off to run without that privilege - or without the entities.",
-            "update_interval": "How often nodes, guests, storage and backups are read. 60 seconds unless changed; Proxmox itself refreshes guest figures about every 10 seconds. Certificates, subscriptions and Ceph are read hourly, failed tasks every five minutes, whatever is set here.",
-            "guest_file_path": "Absolute path of a file inside each tracked QEMU guest to read via the guest agent and expose as a sensor. Leave empty to disable. Requires the QEMU guest agent to be running in the guest.",
-            "backup_storage": "Where the \"Back up now\" and \"Back up all\" buttons write their backups (snapshot mode). The buttons exist only while a storage is picked here and the credentials hold VM.Backup. Storages that accept backups are listed; any other name can be typed in.",
-            "entity_id_scheme": "Standard: Home Assistant's device then name, `qemu_win11_108_cpu_used`. Extended: prefix, kind, id, name, item - `pve_qemu_108_win11_cpu_used` - so a search or a recorder filter catches everything by the prefix and a list sorts by id. Applies to entities created from now on; ids that exist keep them.",
-            "entity_id_prefix": "The first part of every entity id under the extended scheme; `pve` unless you choose otherwise. Not used by the standard scheme."
+            "updates_enable": "",
+            "update_interval": "",
+            "guest_file_path": "",
+            "backup_storage": "",
+            "entity_id_scheme": "",
+            "entity_id_prefix": ""
           }
         }
       },
       "error": {
-        "auth_error": "Invalid authentication",
-        "cant_connect": "Failed to connect",
-        "general_error": "Unexpected error",
-        "invalid_port": "Invalid port number",
-        "ssl_rejection": "Could not verify the SSL certificate"
+        "auth_error": "",
+        "cant_connect": "",
+        "general_error": "",
+        "invalid_port": "",
+        "ssl_rejection": ""
       },
       "abort": {
-        "no_nodes": "No nodes were returned for the host.",
-        "no_vms": "There are no virtual machines or containers for this node, the configuration entry will be created for the node.",
-        "changes_successful": "Changes saved successfully.",
-        "no_nodes_to_add": "No nodes to add.",
-        "node_already_exists": "The selected node already exists.",
-        "auth_error": "Invalid authentication",
-        "cant_connect": "Failed to connect",
-        "general_error": "Unexpected error",
-        "invalid_port": "Invalid port number",
-        "ssl_rejection": "Could not verify the SSL certificate"
+        "no_nodes": "",
+        "no_vms": "",
+        "changes_successful": "",
+        "no_nodes_to_add": "",
+        "node_already_exists": "",
+        "auth_error": "",
+        "cant_connect": "",
+        "general_error": "",
+        "invalid_port": "",
+        "ssl_rejection": ""
       }
     },
     "entity": {
       "binary_sensor": {
         "status": {
-          "name": "Status"
+          "name": ""
         },
         "backup_running": {
-          "name": "Backup running",
+          "name": "",
           "state_attributes": {
             "running_since": {
-              "name": "Started"
+              "name": ""
             },
             "running_guests": {
-              "name": "Guests"
+              "name": ""
             }
           }
         },
         "health": {
-          "name": "Health"
+          "name": ""
         },
         "locked": {
-          "name": "Locked"
+          "name": ""
         },
         "guest_agent": {
-          "name": "Guest agent"
+          "name": ""
         },
         "update_avail": {
-          "name": "Updates packages"
+          "name": ""
         },
         "ha_managed": {
-          "name": "HA managed"
+          "name": ""
         },
         "replication_failing": {
-          "name": "Replication failing"
+          "name": ""
         },
         "cluster_quorate": {
-          "name": "Quorate"
+          "name": ""
         },
         "ha_crm_master_stale": {
-          "name": "CRM master stale"
+          "name": ""
         },
         "storage_active": {
-          "name": "Storage active",
+          "name": "",
           "state": {
-            "on": "Active",
-            "off": "Inactive"
+            "on": "",
+            "off": ""
           }
         },
         "storage_enabled": {
-          "name": "Storage enabled",
+          "name": "",
           "state": {
-            "on": "Enabled",
-            "off": "Disabled"
+            "on": "",
+            "off": ""
           }
         },
         "storage_shared": {
-          "name": "Storage shared",
+          "name": "",
           "state": {
-            "on": "Shared",
-            "off": "Not shared"
+            "on": "",
+            "off": ""
           }
         },
         "backup_status": {
-          "name": "Backup status",
+          "name": "",
           "state_attributes": {
             "status": {
-              "name": "Status"
+              "name": ""
             },
             "guests": {
-              "name": "Guests"
+              "name": ""
             },
             "user": {
-              "name": "User"
+              "name": ""
             }
           }
         }
       },
       "button": {
         "start_all": {
-          "name": "Start all"
+          "name": ""
         },
         "stop_all": {
-          "name": "Stop all"
+          "name": ""
         },
         "shutdown": {
-          "name": "Shutdown"
+          "name": ""
         },
         "reboot": {
-          "name": "Reboot"
+          "name": ""
         },
         "start": {
-          "name": "Start"
+          "name": ""
         },
         "stop": {
-          "name": "Stop"
+          "name": ""
         },
         "unlock": {
-          "name": "Unlock"
+          "name": ""
         },
         "resume": {
-          "name": "Resume"
+          "name": ""
         },
         "suspend": {
-          "name": "Suspend"
+          "name": ""
         },
         "reset": {
-          "name": "Reset"
+          "name": ""
         },
         "wakeonlan": {
-          "name": "Wake-on-LAN"
+          "name": ""
         },
         "arm_ha": {
-          "name": "Arm HA"
+          "name": ""
         },
         "disarm_ha": {
-          "name": "Disarm HA"
+          "name": ""
         },
         "suspend_all": {
-          "name": "Suspend all"
+          "name": ""
         },
         "snapshot": {
-          "name": "Create snapshot"
+          "name": ""
         },
         "backup": {
-          "name": "Back up now"
+          "name": ""
         },
         "backup_all": {
-          "name": "Back up all"
+          "name": ""
         }
       },
       "sensor": {
         "cpu_used": {
-          "name": "CPU used",
+          "name": "",
           "state_attributes": {
             "cpus": {
-              "name": "Cores"
+              "name": ""
             }
           }
         },
         "cpu_of_host": {
-          "name": "CPU used of host"
+          "name": ""
         },
         "pressure_cpu_some": {
-          "name": "CPU pressure"
+          "name": ""
         },
         "pressure_cpu_full": {
-          "name": "CPU pressure stalled"
+          "name": ""
         },
         "pressure_io_some": {
-          "name": "IO pressure"
+          "name": ""
         },
         "pressure_io_full": {
-          "name": "IO pressure stalled"
+          "name": ""
         },
         "pressure_memory_some": {
-          "name": "Memory pressure"
+          "name": ""
         },
         "pressure_memory_full": {
-          "name": "Memory pressure stalled"
+          "name": ""
         },
         "memory_of_host": {
-          "name": "Memory used on host"
+          "name": ""
         },
         "ip_address": {
-          "name": "IP address",
+          "name": "",
           "state_attributes": {
             "ip_addresses": {
-              "name": "IP addresses"
+              "name": ""
             },
             "interfaces": {
-              "name": "Interfaces"
+              "name": ""
             }
           }
         },
         "snapshots": {
-          "name": "Snapshots",
+          "name": "",
           "state_attributes": {
             "snapshot_names": {
-              "name": "Snapshot names"
+              "name": ""
             },
             "snapshot_latest": {
-              "name": "Latest snapshot"
+              "name": ""
             },
             "snapshot_oldest": {
-              "name": "Oldest snapshot"
+              "name": ""
             }
           }
         },
         "cpus": {
-          "name": "CPUs"
+          "name": ""
         },
         "load_1m": {
-          "name": "Load average 1 min"
+          "name": ""
         },
         "load_5m": {
-          "name": "Load average 5 min"
+          "name": ""
         },
         "load_15m": {
-          "name": "Load average 15 min"
+          "name": ""
         },
         "io_wait": {
-          "name": "IO delay"
+          "name": ""
         },
         "version": {
-          "name": "Version"
+          "name": ""
         },
         "disk_free": {
-          "name": "Disk free"
+          "name": ""
         },
         "disk_free_perc": {
-          "name": "Disk free percentage"
+          "name": ""
         },
         "disk_rpm": {
-          "name": "Disk speed"
+          "name": ""
         },
         "disk_size": {
-          "name": "Size"
+          "name": ""
         },
         "disk_total": {
-          "name": "Disk total"
+          "name": ""
         },
         "disk_used": {
-          "name": "Disk used"
+          "name": ""
         },
         "disk_used_perc": {
-          "name": "Disk used percentage"
+          "name": ""
         },
         "disk_wearout": {
-          "name": "Wearout"
+          "name": ""
         },
         "failed_tasks_count": {
-          "name": "Failed tasks",
+          "name": "",
           "state_attributes": {
             "recent_failures": {
-              "name": "Recent failures"
+              "name": ""
             },
             "last_failure_time": {
-              "name": "Last failure time"
+              "name": ""
             }
           }
         },
         "guest_file_content": {
-          "name": "Guest file content",
+          "name": "",
           "state_attributes": {
             "guest_file_path": {
-              "name": "Guest file path"
+              "name": ""
             },
             "guest_file_content": {
-              "name": "Guest file content"
+              "name": ""
             }
           }
         },
         "ceph_health": {
-          "name": "Ceph health",
+          "name": "",
           "state": {
-            "ok": "OK",
-            "warning": "Warning",
-            "error": "Error"
+            "ok": "",
+            "warning": "",
+            "error": ""
           },
           "state_attributes": {
             "checks": {
-              "name": "Checks"
+              "name": ""
             }
           }
         },
         "ceph_used": {
-          "name": "Ceph used"
+          "name": ""
         },
         "ceph_total": {
-          "name": "Ceph total"
+          "name": ""
         },
         "ceph_used_perc": {
-          "name": "Ceph used percentage"
+          "name": ""
         },
         "cluster_nodes_online": {
-          "name": "Nodes online",
+          "name": "",
           "state_attributes": {
             "nodes_total": {
-              "name": "Nodes"
+              "name": ""
             },
             "nodes_offline": {
-              "name": "Nodes offline"
+              "name": ""
             }
           }
         },
         "cluster_qemu_running": {
-          "name": "Virtual machines running",
+          "name": "",
           "state_attributes": {
             "qemu_total": {
-              "name": "Virtual machines"
+              "name": ""
             }
           }
         },
         "cluster_lxc_running": {
-          "name": "Containers running",
+          "name": "",
           "state_attributes": {
             "lxc_total": {
-              "name": "Containers"
+              "name": ""
             }
           }
         },
         "cluster_cpu_used": {
-          "name": "CPU used"
+          "name": ""
         },
         "cluster_memory_used_perc": {
-          "name": "Memory used percentage"
+          "name": ""
         },
         "cluster_memory_used": {
-          "name": "Memory used"
+          "name": ""
         },
         "cluster_memory_total": {
-          "name": "Memory total"
+          "name": ""
         },
         "certificate_expires": {
-          "name": "Certificate expires",
+          "name": "",
           "state_attributes": {
             "filename": {
-              "name": "File"
+              "name": ""
             },
             "subject": {
-              "name": "Subject"
+              "name": ""
             },
             "issuer": {
-              "name": "Issuer"
+              "name": ""
             }
           }
         },
         "guests_without_backup": {
-          "name": "Guests without backup",
+          "name": "",
           "state_attributes": {
             "guests": {
-              "name": "Guests"
+              "name": ""
             }
           }
         },
         "replication_last_sync": {
-          "name": "Replication last sync",
+          "name": "",
           "state_attributes": {
             "jobs": {
-              "name": "Jobs"
+              "name": ""
             }
           }
         },
         "subscription_status": {
-          "name": "Subscription",
+          "name": "",
           "state": {
-            "new": "New",
-            "notfound": "None",
-            "active": "Active",
-            "invalid": "Invalid",
-            "expired": "Expired",
-            "suspended": "Suspended"
+            "new": "",
+            "notfound": "",
+            "active": "",
+            "invalid": "",
+            "expired": "",
+            "suspended": ""
           },
           "state_attributes": {
             "level": {
-              "name": "Level"
+              "name": ""
             },
             "product": {
-              "name": "Product"
+              "name": ""
             },
             "next_due": {
-              "name": "Next due"
+              "name": ""
             }
           }
         },
         "ha_armed_state": {
-          "name": "HA armed state",
+          "name": "",
           "state": {
-            "armed": "Armed",
-            "standby": "Standby",
-            "disarming": "Disarming",
-            "disarmed": "Disarmed"
+            "armed": "",
+            "standby": "",
+            "disarming": "",
+            "disarmed": ""
           },
           "state_attributes": {
             "resource_mode": {
-              "name": "Resource mode"
+              "name": ""
             }
           }
         },
         "ha_crm_master": {
-          "name": "CRM master"
+          "name": ""
         },
         "ha_crm_master_last_seen": {
-          "name": "CRM master last seen"
+          "name": ""
         },
         "ha_resources_error": {
-          "name": "HA resources in error",
+          "name": "",
           "state_attributes": {
             "ha_resources_error_list": {
-              "name": "Resources in error"
+              "name": ""
             }
           }
         },
         "ha_resources_total": {
-          "name": "HA resources"
+          "name": ""
         },
         "life_left": {
-          "name": "Life left"
+          "name": ""
         },
         "zfs_health": {
-          "name": "Health"
+          "name": ""
         },
         "zfs_free_perc": {
-          "name": "Free percentage"
+          "name": ""
         },
         "zfs_total": {
-          "name": "Total"
+          "name": ""
         },
         "zfs_used": {
-          "name": "Used"
+          "name": ""
         },
         "zfs_used_perc": {
-          "name": "Used percentage"
+          "name": ""
         },
         "lxc_on": {
-          "name": "Containers running",
+          "name": "",
           "state_attributes": {
             "lxc_on_list": {
-              "name": "Containers list"
+              "name": ""
             }
           }
         },
         "memory_free": {
-          "name": "Memory free"
+          "name": ""
         },
         "memory_free_perc": {
-          "name": "Memory free percentage"
+          "name": ""
         },
         "memory_total": {
-          "name": "Memory total"
+          "name": ""
         },
         "memory_used": {
-          "name": "Memory used"
+          "name": ""
         },
         "memory_used_perc": {
-          "name": "Memory used percentage"
+          "name": ""
         },
         "network_in": {
-          "name": "Network in"
+          "name": ""
         },
         "network_out": {
-          "name": "Network out"
+          "name": ""
         },
         "node": {
-          "name": "Node",
+          "name": "",
           "state_attributes": {
             "nodes": {
-              "name": "Nodes"
+              "name": ""
             }
           }
         },
         "power_cycles": {
-          "name": "Power cycles"
+          "name": ""
         },
         "power_loss": {
-          "name": "Unexpected power loss"
+          "name": ""
         },
         "power_hours": {
-          "name": "Power-on hours"
+          "name": ""
         },
         "qemu_on": {
-          "name": "Virtual machines running",
+          "name": "",
           "state_attributes": {
             "qemu_on_list": {
-              "name": "Virtual machines list"
+              "name": ""
             }
           }
         },
         "status_raw": {
-          "name": "Status",
+          "name": "",
           "state": {
-            "internal-error": "Internal error",
-            "prelaunch": "Pre launch",
-            "paused": "Paused",
-            "stopped": "Stopped",
-            "suspended": "Suspended",
-            "running": "Running",
-            "shutdown": "Shutting down",
-            "io-error": "I/O error",
-            "guest-panicked": "Guest panicked",
-            "watchdog": "Watchdog",
-            "inmigrate": "Incoming migration",
-            "postmigrate": "Migrated away",
-            "finish-migrate": "Finishing migration",
-            "restore-vm": "Restoring",
-            "save-vm": "Saving state",
-            "debug": "Debug",
-            "colo": "COLO"
+            "internal-error": "",
+            "prelaunch": "",
+            "paused": "",
+            "stopped": "",
+            "suspended": "",
+            "running": "",
+            "shutdown": "",
+            "io-error": "",
+            "guest-panicked": "",
+            "watchdog": "",
+            "inmigrate": "",
+            "postmigrate": "",
+            "finish-migrate": "",
+            "restore-vm": "",
+            "save-vm": "",
+            "debug": "",
+            "colo": ""
           }
         },
         "swap_free": {
-          "name": "Swap free"
+          "name": ""
         },
         "swap_free_perc": {
-          "name": "Swap free percentage"
+          "name": ""
         },
         "swap_total": {
-          "name": "Swap total"
+          "name": ""
         },
         "swap_used": {
-          "name": "Swap used"
+          "name": ""
         },
         "swap_used_perc": {
-          "name": "Swap used percentage"
+          "name": ""
         },
         "temperature": {
-          "name": "Temperature"
+          "name": ""
         },
         "updates_total": {
-          "name": "Total updates",
+          "name": "",
           "state_attributes": {
             "updates_list": {
-              "name": "Updates list"
+              "name": ""
             }
           }
         },
         "uptime": {
-          "name": "Last boot"
+          "name": ""
         },
         "backup_last": {
-          "name": "Last backup",
+          "name": "",
           "state_attributes": {
             "status": {
-              "name": "Status"
+              "name": ""
             },
             "guests": {
-              "name": "Guests"
+              "name": ""
             },
             "user": {
-              "name": "User"
+              "name": ""
             }
           }
         },
         "backup_duration": {
-          "name": "Backup duration"
+          "name": ""
         },
         "node_status": {
-          "name": "Status",
+          "name": "",
           "state": {
-            "online": "Online",
-            "offline": "Offline",
-            "unknown": "Unknown"
+            "online": "",
+            "offline": "",
+            "unknown": ""
           }
         }
       },
       "update": {
         "node_update": {
-          "name": "Software update"
+          "name": ""
         }
       }
     },
     "selector": {
       "realm": {
         "options": {
-          "pam": "pam - Linux PAM standard authentication",
-          "pve": "pve - Proxmox VE authentication server"
+          "pam": "",
+          "pve": ""
         }
       },
       "backup_mode": {
         "options": {
-          "snapshot": "Snapshot",
-          "suspend": "Suspend",
-          "stop": "Stop"
+          "snapshot": "",
+          "suspend": "",
+          "stop": ""
         }
       },
       "update_interval": {
         "options": {
-          "30": "30 seconds",
-          "45": "45 seconds",
-          "60": "60 seconds (default)",
-          "90": "90 seconds",
-          "120": "2 minutes"
+          "30": "",
+          "45": "",
+          "60": "",
+          "90": "",
+          "120": ""
         }
       },
       "entity_id_scheme": {
         "options": {
-          "standard": "Standard - device then name (Home Assistant default)",
-          "extended": "Extended - prefix, kind, id, name, item"
+          "standard": "",
+          "extended": ""
         }
       },
       "backup_compress": {
         "options": {
-          "zstd": "zstd",
-          "gzip": "gzip",
-          "lzo": "lzo",
-          "0": "None"
+          "zstd": "",
+          "gzip": "",
+          "lzo": "",
+          "0": ""
         }
       }
     },
     "services": {
       "backup": {
-        "name": "Back up guests",
-        "description": "Starts backup runs (vzdump) for the targeted guests, nodes or cluster - or for the node and guest ids named. One run per node; returns their task ids.",
+        "name": "",
+        "description": "",
         "fields": {
           "node": {
-            "name": "Node",
-            "description": "A node to back up on, by name. Not needed when devices are targeted or guests are named: their node is looked up."
+            "name": "",
+            "description": ""
           },
           "vmid": {
-            "name": "Guests",
-            "description": "IDs of VMs and containers to back up, wherever in the cluster they live."
+            "name": "",
+            "description": ""
           },
           "all": {
-            "name": "All",
-            "description": "Back up every guest the node hosts - on the named node, or on every tracked node when none is named or targeted."
+            "name": "",
+            "description": ""
           },
           "storage": {
-            "name": "Storage",
-            "description": "Where to store the backup. Defaults to the storage picked for the backup buttons in the integration options, or to the node's own default."
+            "name": "",
+            "description": ""
           },
           "mode": {
-            "name": "Mode",
-            "description": "How to freeze the guest: snapshot (no downtime), suspend, or stop."
+            "name": "",
+            "description": ""
           },
           "compress": {
-            "name": "Compression",
-            "description": "zstd, gzip, lzo, or none. Defaults to the node's setting."
+            "name": "",
+            "description": ""
           },
           "notes": {
-            "name": "Notes",
-            "description": "Notes template for the backup, for example {{guestname}}."
+            "name": "",
+            "description": ""
           },
           "skip_if_running": {
-            "name": "Skip if running",
-            "description": "Leave a node out while a backup is already running on it, instead of queuing behind it."
+            "name": "",
+            "description": ""
           }
         }
       }
     },
     "exceptions": {
       "backup_nothing_selected": {
-        "message": "Target a guest, node or cluster device, name a guest or node, or turn on 'All'."
+        "message": ""
       },
       "backup_target_not_supported": {
-        "message": "{device} cannot be backed up; target a guest, a node or the cluster."
+        "message": ""
       },
       "backup_target_unknown": {
-        "message": "Device {device} does not exist."
+        "message": ""
       },
       "backup_unknown_guest": {
-        "message": "No configured Proxmox VE integration tracks guest {vmid}."
+        "message": ""
       },
       "backup_notes_need_storage": {
-        "message": "Notes can only be set together with a storage; Proxmox refuses the template without one."
+        "message": ""
       },
       "backup_unknown_node": {
-        "message": "No configured Proxmox VE integration tracks node {node}."
+        "message": ""
       },
       "backup_refused": {
-        "message": "Proxmox refused to start the backup on {node}: {error}"
+        "message": ""
       },
       "backup_unreachable": {
-        "message": "Node {node} could not be reached to start the backup: {error}"
+        "message": ""
       }
     }
 }
