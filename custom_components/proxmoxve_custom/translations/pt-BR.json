@@ -846,7 +846,7 @@
             "description": ""
           },
           "skip_if_running": {
-            "name": "",
+            "name": "Ignorar se estiver executando",
             "description": ""
           }
         }
