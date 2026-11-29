@@ -13,7 +13,6 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.typing import UNDEFINED
 from proxmoxer.core import ResourceException
 
 from .api import get_api
@@ -24,6 +23,7 @@ from .const import (
     CONF_HA_ADMIN_USERNAME,
     COORDINATORS,
     PROXMOX_CLIENT,
+    UNDEFINED,
 )
 
 if TYPE_CHECKING:

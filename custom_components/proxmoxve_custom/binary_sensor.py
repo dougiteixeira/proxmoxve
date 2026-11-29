@@ -13,7 +13,6 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.helpers.typing import UNDEFINED
 
 from . import COORDINATORS, device_info
 from .const import (
@@ -22,6 +21,7 @@ from .const import (
     CONF_QEMU,
     CONF_STORAGE,
     RESOURCE_CALLBACKS,
+    UNDEFINED,
     ProxmoxKeyAPIParse,
     ProxmoxType,
 )

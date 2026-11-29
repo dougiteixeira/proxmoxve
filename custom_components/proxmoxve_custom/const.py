@@ -5,6 +5,13 @@
 import logging
 from enum import StrEnum
 
+from homeassistant.helpers import typing as ha_typing
+
+try:
+    UNDEFINED = ha_typing.Undefined
+except AttributeError:
+    UNDEFINED = ha_typing.UNDEFINED
+
 DOMAIN = "proxmoxve_custom"
 PROXMOX_CLIENTS = "proxmox_clients"
 CONF_TOKEN_NAME = "token_name"

@@ -8,10 +8,40 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import typing as ha_typing
 from homeassistant.helpers.json import json_dumps
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.proxmoxve_custom import (
+    binary_sensor,
+    const,
+    coordinator,
+    diagnostics,
+    models,
+    sensor,
+    update,
+)
+
 from .fake_api import NODE, FakeProxmox
+
+
+def test_modules_share_home_assistant_undefined() -> None:
+    """Use Home Assistant's sentinel consistently across all consumers."""
+    try:
+        expected = ha_typing.Undefined
+    except AttributeError:
+        expected = ha_typing.UNDEFINED
+
+    for module in (
+        const,
+        coordinator,
+        models,
+        sensor,
+        binary_sensor,
+        update,
+        diagnostics,
+    ):
+        assert module.UNDEFINED is expected
 
 
 @pytest.mark.parametrize("task_status", ["OK", "error"], ids=["no-failures", "failure"])

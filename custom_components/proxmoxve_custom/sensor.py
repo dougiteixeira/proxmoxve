@@ -27,7 +27,6 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfTime,
 )
-from homeassistant.helpers.typing import UNDEFINED, StateType
 
 from . import device_info
 from .const import (
@@ -37,6 +36,7 @@ from .const import (
     CONF_STORAGE,
     COORDINATORS,
     RESOURCE_CALLBACKS,
+    UNDEFINED,
     ProxmoxKeyAPIParse,
     ProxmoxType,
 )
@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import DeviceInfo
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+    from homeassistant.helpers.typing import StateType
     from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
     from .models import ProxmoxDiskData, ProxmoxZFSData
