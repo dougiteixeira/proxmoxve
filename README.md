@@ -46,26 +46,21 @@ Please follow the instructions provided in the [6.0.0b0 release notes](https://g
 
 ## Install
 
-### Installation via the Marketplace (Home Assistant 2026.11 and newer)
+### Installation via the Marketplace
 
-HACS is built into Home Assistant as the Marketplace. Proxmox VE is not in its catalog, so it is added as a custom repository - this button does that:
+HACS is built into Home Assistant as the Marketplace. Use this button to find `Proxmox VE Custom`, or search for it manually in [Settings > Marketplace](https://my.home-assistant.io/redirect/marketplace_browse/?search=proxmoxve_custom&type=integration), then install it.
+
+[![Open your Home Assistant instance and browse the Marketplace.](https://my.home-assistant.io/badges/marketplace_browse.svg)](https://my.home-assistant.io/redirect/marketplace_browse/?search=proxmoxve_custom&type=integration)
+
+If the integration is not listed, add it as a custom repository using this button:
 
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dougiteixeira&repository=proxmoxve&category=integration)
 
-The Marketplace asks before it adds the repository, and it needs a connected GitHub account for it. Without the button: Settings > Marketplace > Custom repositories, add `https://github.com/dougiteixeira/proxmoxve` as type Integration.
+The Marketplace asks before it adds the repository, and it needs a connected GitHub account for it. Without the button: [Settings > Marketplace > Custom repositories](https://my.home-assistant.io/redirect/marketplace_repositories/), add `https://github.com/dougiteixeira/proxmoxve` as type Integration.
 
-* Click Install on `Proxmox VE Custom`.
-* Restart Home Assistant if the Marketplace asks for it.
+Then install `Proxmox VE Custom`.
 
 An installation from HACS moves to the Marketplace by itself when Home Assistant is updated to 2026.11.
-
-### Installation via HACS (before Home Assistant 2026.11)
-
-Have [HACS](https://hacs.xyz/) installed, this will allow you to update easily.
-
-* Add Proxmox VE to HACS with the same button as above. If it does not work, add `https://github.com/dougiteixeira/proxmoxve` as a custom repository of type Integration in HACS.
-* Click Install on the `Proxmox VE Custom` integration.
-* Restart Home Assistant.
 
 **Manual installation**
 
