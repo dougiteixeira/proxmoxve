@@ -1056,9 +1056,7 @@ async def async_remove_config_entry_device(
     hass: HomeAssistant, config_entry: ConfigEntry, device_entry: dr.DeviceEntry
 ) -> bool:
     """Remove a config entry from a device."""
-    dev_reg = dr.async_get(hass)
-    dev_reg.async_remove_device(device_entry.id)
-    LOGGER.debug("Device %s (%s) removed", device_entry.name, device_entry.id)
+    # Home Assistant calls this to authorize manual removal, then removes the device.
     return True
 
 

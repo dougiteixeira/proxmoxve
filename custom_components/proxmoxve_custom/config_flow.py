@@ -607,15 +607,13 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
         device_identifier: str,
     ) -> bool:
         """Remove device."""
-        device_identifiers = {(DOMAIN, device_identifier)}
         dev_reg = dr.async_get(self.hass)
-        device = dev_reg.async_get_or_create(
-            config_entry_id=entry_id,
-            identifiers=device_identifiers,
+        device = dev_reg.async_get_device_by_identifier(
+            (DOMAIN, device_identifier), entry_id
         )
-
-        dev_reg.async_remove_device(device.id)
-        LOGGER.debug("Device %s (%s) removed", device.name, device.id)
+        if device is not None:
+            dev_reg.async_remove_device(device.id)
+            LOGGER.debug("Device %s (%s) removed", device.name, device.id)
         return True
 
     async def async_process_selection_changes(
