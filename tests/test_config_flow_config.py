@@ -18,17 +18,24 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import selector
 from proxmoxer.core import ResourceException
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ConnectTimeout, SSLError
 
 from custom_components.proxmoxve_custom import DOMAIN
+from custom_components.proxmoxve_custom.config_flow import (
+    SCHEMA_CLUSTER_HA_AUTH,
+    SCHEMA_HOST_AUTH,
+    SCHEMA_HOST_FULL,
+)
 from custom_components.proxmoxve_custom.const import (
     CONF_AUTO_DISCOVERY,
     CONF_DISKS_ENABLE,
     CONF_ENTITY_ID_PREFIX,
     CONF_ENTITY_ID_SCHEME,
+    CONF_HA_ADMIN_PASSWORD,
     CONF_NODES,
     CONF_REALM,
     CONF_TOKEN_NAME,
@@ -45,6 +52,24 @@ from .const import (
     USER_INPUT_SELECTION,
     USER_INPUT_USER_HOST,
 )
+
+
+@pytest.mark.parametrize(
+    ("schema", "field"),
+    [
+        (SCHEMA_HOST_AUTH, CONF_PASSWORD),
+        (SCHEMA_HOST_FULL, CONF_PASSWORD),
+        (SCHEMA_CLUSTER_HA_AUTH, CONF_HA_ADMIN_PASSWORD),
+    ],
+)
+def test_password_fields_use_password_selector(schema, field) -> None:
+    """Test authentication secrets are displayed as password fields."""
+    field_selector = next(
+        value for key, value in schema.schema.items() if key.schema == field
+    )
+    assert isinstance(field_selector, selector.TextSelector)
+    assert field_selector.config["type"] == selector.TextSelectorType.PASSWORD
+    assert field_selector("secret") == "secret"
 
 
 async def test_flow_ok(hass: HomeAssistant) -> None:

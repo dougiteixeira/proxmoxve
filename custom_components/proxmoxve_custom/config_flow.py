@@ -88,11 +88,14 @@ REALM_SELECTOR = selector.SelectSelector(
         translation_key="realm",
     )
 )
+PASSWORD_SELECTOR = selector.TextSelector(
+    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+)
 SCHEMA_HOST_AUTH: vol.Schema = vol.Schema(
     {
         vol.Required(CONF_USERNAME): str,
         vol.Optional(CONF_TOKEN_NAME, default=""): str,
-        vol.Required(CONF_PASSWORD): str,
+        vol.Required(CONF_PASSWORD): PASSWORD_SELECTOR,
         vol.Optional(CONF_REALM, default=DEFAULT_REALM): REALM_SELECTOR,
     }
 )
@@ -103,7 +106,7 @@ SCHEMA_CLUSTER_HA_AUTH: vol.Schema = vol.Schema(
     {
         vol.Optional(CONF_HA_ADMIN_USERNAME, default=""): str,
         vol.Optional(CONF_HA_ADMIN_TOKEN_NAME, default=""): str,
-        vol.Optional(CONF_HA_ADMIN_PASSWORD, default=""): str,
+        vol.Optional(CONF_HA_ADMIN_PASSWORD, default=""): PASSWORD_SELECTOR,
         vol.Optional(CONF_HA_ADMIN_REALM, default=DEFAULT_REALM): REALM_SELECTOR,
     }
 )
