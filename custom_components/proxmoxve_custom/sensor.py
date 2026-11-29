@@ -1750,7 +1750,6 @@ async def async_setup_sensors_nodes(
 ) -> list:
     """Set up sensor."""
     sensors = []
-    migrate_unique_id_disks = []
 
     coordinators = coordinator = config_entry.runtime_data[COORDINATORS]
 
