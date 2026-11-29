@@ -56,7 +56,7 @@ If the integration is not listed, add it as a custom repository using this butto
 
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dougiteixeira&repository=proxmoxve&category=integration)
 
-The Marketplace asks before it adds the repository, and it needs a connected GitHub account for it. Without the button: Settings > Marketplace > Custom repositories, add `https://github.com/dougiteixeira/proxmoxve` as type Integration.
+The Marketplace asks before it adds the repository, and it needs a connected GitHub account for it. Without the button: [Settings > Marketplace > Custom repositories](https://my.home-assistant.io/redirect/marketplace_repositories/), add `https://github.com/dougiteixeira/proxmoxve` as type Integration.
 
 Then install `Proxmox VE Custom`.
 
