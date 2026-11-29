@@ -72,49 +72,9 @@
       }
     },
     "issues": {
-      "import_success": {
-        "title": "成功匯入 {host}:{port} 的 YAML 設定",
-        "description": "{host}:{port} 實例的 {integration} 整合（`{platform}`）設定已自動匯入到 UI 中。\n\n現在可以安全地從 `configuration.yaml` 檔案中刪除相應設定。"
-      },
-      "import_invalid_port": {
-        "title": "YAML 設定匯入失敗：{host}:{port}",
-        "description": "因連接埠號碼無效，無法匯入 {host}:{port} 實例的 {integration} 整合（`{platform}`）設定。\n\n請從 `configuration.yaml` 中刪除此設定，重新啟動 Home Assistant 後手動設定。"
-      },
-      "import_auth_error": {
-        "title": "YAML 設定匯入失敗：{host}:{port}",
-        "description": "因身分驗證錯誤，無法匯入 {host}:{port} 實例的 {integration} 整合（`{platform}`）設定。\n\n請從 `configuration.yaml` 中刪除此設定，重新啟動 Home Assistant 後手動設定。"
-      },
-      "import_ssl_rejection": {
-        "title": "YAML 設定匯入失敗：{host}:{port}",
-        "description": "因 SSL 憑證驗證失敗，無法匯入 {host}:{port} 實例的 {integration} 整合（`{platform}`）設定。\n\n請從 `configuration.yaml` 中刪除此設定，重新啟動 Home Assistant 後手動設定。"
-      },
-      "import_cant_connect": {
-        "title": "YAML 設定匯入失敗：{host}:{port}",
-        "description": "因連線失敗，無法匯入 {host}:{port} 實例的 {integration} 整合（`{platform}`）設定。\n\n請從 `configuration.yaml` 中刪除此設定，重新啟動 Home Assistant 後手動設定。"
-      },
-      "import_general_error": {
-        "title": "YAML 設定匯入失敗：{host}:{port}",
-        "description": "因未知錯誤，無法匯入 {host}:{port} 實例的 {integration} 整合（`{platform}`）設定。\n\n請從 `configuration.yaml` 中刪除此設定，重新啟動 Home Assistant 後手動設定。"
-      },
-      "import_already_configured": {
-        "title": "實例 {host}:{port} 已在 UI 中設定完成",
-        "description": "{host}:{port} 實例的 {integration} 整合（`{platform}`）設定已存在於 UI 中，匯入時已略過。\n\n請從 `configuration.yaml` 中刪除此設定並重新啟動 Home Assistant。"
-      },
-      "import_node_not_exist": {
-        "title": "節點 {node} 在 {host}:{port} 中不存在",
-        "description": "YAML 設定中指定的節點 {node} 在 {integration}（`{platform}`）的 {host}:{port} 實例中不存在，匯入時已忽略。\n\n請從 `configuration.yaml` 中刪除此設定並重新啟動 Home Assistant。"
-      },
-      "yaml_deprecated": {
-        "title": "{integration} 的 YAML 設定方式已棄用",
-        "description": "{integration}（`{platform}`）的 YAML 設定方式已棄用，將在 {version} 版本中移除。\n\n請解決匯入問題並從 `configuration.yaml` 中刪除 YAML 設定。"
-      },
       "resources_nonexistent": {
         "description": "這些資源正在被追蹤，但 `{host}:{port}` 上的叢集並未列出它們。請在整合選項中移除它們——如果它們確實存在，可能是使用者 `{user}` 缺少查看權限，每項後面已註明：\n\n{items}",
         "title": "{count} 個被追蹤的資源在 {host} 上找不到"
-      },
-      "no_permissions": {
-        "description": "使用者 `{user}` 缺少存取所有功能所需的權限。\n\n以下功能無法存取：\n`{errors}`\n\n請參考說明文件檢查使用者權限設定。",
-        "title": "使用者 `{user}` 權限不足"
       },
       "resources_forbidden": {
         "description": "使用者 `{user}` 可能無權讀取這些資源。請在所示路徑或其上一層路徑授予每項後面註明的權限，然後重新載入整合：\n\n{items}\n\n權限說明文件中列出了該整合所需的角色。",
@@ -212,11 +172,7 @@
         "ssl_rejection": "SSL 憑證驗證失敗，請確認主機憑證有效"
       },
       "abort": {
-        "no_nodes": "主機未傳回任何節點",
-        "no_vms": "此節點沒有虛擬機器或容器，設定項目將為節點建立",
         "changes_successful": "變更已成功儲存",
-        "no_nodes_to_add": "沒有可新增的節點",
-        "node_already_exists": "所選節點已存在",
         "auth_error": "身分驗證失敗",
         "cant_connect": "連線失敗",
         "general_error": "未知錯誤",
