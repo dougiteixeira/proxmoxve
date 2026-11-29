@@ -72,49 +72,9 @@
       }
     },
     "issues": {
-      "import_success": {
-        "title": "{host}:{port} s'ha importat des de la configuració YAML",
-        "description": "La configuració YAML de la instància {host}:{port} de {integration} ({platform}) s'ha importat automàticament a la interfície d'usuari.\n\nEs pot eliminar amb seguretat del fitxer 'configuration.yaml'."
-      },
-      "import_invalid_port": {
-        "title": "Error en importar la configuració YAML des de {host}:{port}",
-        "description": "La importació de la configuració YAML de la instància {host}:{port} de {integration} ({platform}) ha fallat a causa d’un port no vàlid.\n\nHas d’eliminar aquesta configuració del fitxer configuration.yaml, reiniciar Home Assistant i configurar-la manualment."
-      },
-      "import_auth_error": {
-        "title": "Error en importar la configuració YAML des de {host}:{port}",
-        "description": "La importació de la configuració YAML de la instància {host}:{port} de {integration} ({platform}) ha fallat a causa d’un error d’autenticació.\n\nHas d’eliminar aquesta configuració del fitxer configuration.yaml, reiniciar Home Assistant i configurar-la manualment."
-      },
-      "import_ssl_rejection": {
-        "title": "Error en importar la configuració YAML des de {host}:{port}",
-        "description": "La importació de la configuració YAML de la instància {host}:{port} de {integration} ({platform}) ha fallat a causa d’un port no vàlid.\n\nHas d’eliminar aquesta configuració del fitxer configuration.yaml, reiniciar Home Assistant i configurar-la manualment."
-      },
-      "import_cant_connect": {
-        "title": "Error en importar la configuració YAML des de {host}:{port}",
-        "description": "La importació de la configuració YAML de la instància {host}:{port} de {integration} ({platform}) ha fallat a causa d’un port no vàlid.\n\nHas d’eliminar aquesta configuració del fitxer configuration.yaml, reiniciar Home Assistant i configurar-la manualment."
-      },
-      "import_general_error": {
-        "title": "Error en importar la configuració YAML des de {host}:{port}",
-        "description": "La importació de la configuració YAML de la instància {host}:{port} de {integration} ({platform}) ha fallat a causa d’un port no vàlid.\n\nHas d’eliminar aquesta configuració del fitxer configuration.yaml, reiniciar Home Assistant i configurar-la manualment."
-      },
-      "import_already_configured": {
-        "title": "La instància {host}:{port} ja existeix a la interfície d’usuari i es pot eliminar",
-        "description": "La configuració YAML de la instància {host}:{port} de {integration} ({platform}) ja existeix a la interfície d’usuari i s’ha ignorat en la importació.\n\nHas d’eliminar aquesta configuració del fitxer configuration.yaml i reiniciar Home Assistant."
-      },
-      "import_node_not_exist": {
-        "title": "El node {node} no existeix a {host}:{port}",
-        "description": "El node {node} de la configuració YAML de la instància {host}:{port} de {integration} ({platform}) ja existeix a la interfície d’usuari i s’ha ignorat en la importació.\n\nHas d’eliminar aquesta configuració del fitxer configuration.yaml i reiniciar Home Assistant."
-      },
-      "yaml_deprecated": {
-        "title": "La configuració de {integration} en YAML està obsoleta",
-        "description": "La configuració de {integration} ({platform}) en YAML està obsoleta i s’hauria d’eliminar a la versió {version}.\n\nResol els problemes d’importació i elimina la configuració YAML del fitxer configuration.yaml."
-      },
       "resources_nonexistent": {
         "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
         "title": "{count} tracked resource(s) not found on {host}"
-      },
-      "no_permissions": {
-        "description": "L’usuari {user} no té els permisos requerits per a totes les funcionalitats.\n\nLes següents funcionalitats no són accessibles per a l’usuari:\n{errors}\n\nComprova els permisos de l’usuari tal com s’explica a la documentació.",
-        "title": "L’usuari {user} no té els permisos requerits"
       },
       "resources_forbidden": {
         "description": "User `{user}` may not read these resources. Grant the privilege noted after each one, on the path shown or one above it, and reload the integration:\n\n{items}\n\nThe permissions documentation lists the roles the integration needs.",
@@ -212,11 +172,7 @@
         "ssl_rejection": "No s'ha pogut verificar el certificat SSL"
       },
       "abort": {
-        "no_nodes": "No s’han obtingut nodes per al servidor.",
-        "no_vms": "No hi ha màquines virtuals ni contenidors per a aquest node; l’entrada de configuració es crearà per al node.",
         "changes_successful": "Els canvis s'han desat correctament.",
-        "no_nodes_to_add": "No hi ha nodes per afegir.",
-        "node_already_exists": "El node seleccionat ja existeix.",
         "auth_error": "Autenticació invàlida",
         "cant_connect": "Error de connexió",
         "general_error": "S'ha produït un error inesperat",
