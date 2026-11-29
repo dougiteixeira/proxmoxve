@@ -4,13 +4,15 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.proxmoxve_custom import DOMAIN
+from custom_components.proxmoxve_custom import DOMAIN, async_remove_config_entry_device
+from custom_components.proxmoxve_custom.config_flow import ProxmoxOptionsFlowHandler
 from custom_components.proxmoxve_custom.const import (
     CONF_AUTO_DISCOVERY,
     CONF_LXC,
@@ -25,6 +27,7 @@ from custom_components.proxmoxve_custom.coordinator import ProxmoxDiscoveryCoord
 from custom_components.proxmoxve_custom.discovery import (
     discovered_resources,
     remember_resources,
+    remove_resource_devices,
     remove_stale_devices,
     selected_resources,
     tracked_resources,
@@ -118,6 +121,72 @@ async def test_stale_devices_are_removed_at_setup(hass: HomeAssistant) -> None:
     assert dev_reg.async_get(gone.id) is None
     assert dev_reg.async_get(kept.id) is not None
     assert dev_reg.async_get(cluster.id) is not None
+
+
+@pytest.mark.parametrize("removal", ["manual", "options", "stale", "discovery"])
+async def test_removal_preserves_other_entry_with_same_mac(
+    hass: HomeAssistant, removal: str
+) -> None:
+    """Removing a node must not remove another integration's device or entity."""
+    entry = MockConfigEntry(domain=DOMAIN, data=USER_INPUT_OK)
+    other_entry = MockConfigEntry(domain="router", data={})
+    entry.add_to_hass(hass)
+    other_entry.add_to_hass(hass)
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    identifier = f"{entry.entry_id}_NODE_pve2"
+    connections = {(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+    node = dev_reg.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, identifier)},
+        connections=connections,
+    )
+    other = dev_reg.async_get_or_create(
+        config_entry_id=other_entry.entry_id,
+        identifiers={("router", "node")},
+        connections=connections,
+    )
+    entity = ent_reg.async_get_or_create(
+        "sensor", "router", "node", config_entry=other_entry, device_id=other.id
+    )
+    assert node.id != other.id
+
+    if removal == "manual":
+        assert await async_remove_config_entry_device(hass, entry, node)
+        assert dev_reg.async_get(node.id) is not None
+        dev_reg.async_remove_device(node.id)
+    elif removal == "options":
+        flow = ProxmoxOptionsFlowHandler()
+        flow.hass = hass
+        assert await flow.async_remove_device(entry.entry_id, identifier)
+    elif removal == "stale":
+        remove_stale_devices(hass, entry, EVERYTHING)
+    else:
+        remove_resource_devices(
+            hass,
+            entry,
+            {CONF_NODES: ["pve2"], CONF_QEMU: [], CONF_LXC: [], CONF_STORAGE: []},
+        )
+
+    assert dev_reg.async_get(node.id) is None
+    assert dev_reg.async_get(other.id) is not None
+    assert ent_reg.async_get(entity.entity_id) is not None
+
+
+async def test_options_removal_does_not_create_missing_device(
+    hass: HomeAssistant,
+) -> None:
+    """Removing an absent device must not create one."""
+    entry = MockConfigEntry(domain=DOMAIN, data=USER_INPUT_OK)
+    entry.add_to_hass(hass)
+    dev_reg = dr.async_get(hass)
+    flow = ProxmoxOptionsFlowHandler()
+    flow.hass = hass
+
+    with patch.object(dev_reg, "async_get_or_create") as create_device:
+        assert await flow.async_remove_device(entry.entry_id, "missing")
+
+    create_device.assert_not_called()
 
 
 async def test_a_vanished_node_takes_its_disks_along(hass: HomeAssistant) -> None:
