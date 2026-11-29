@@ -72,49 +72,9 @@
       }
     },
     "issues": {
-      "import_success": {
-        "title": "{host}:{port} беше импортиран от YAML настройката",
-        "description": "YAML настройката на {host}:{port} инстанцията на {integration} (`{platform}`) е импортирана в потребителския интерфейс автоматично.\n\nМоже безопасно да се премахне от вашия файл `configuration.yaml`."
-      },
-      "import_invalid_port": {
-        "title": "Грешка при импортирането на YAML настройката от {host}:{port}",
-        "description": "Импортирането на YAML настройката от {host}:{port} инстанцията на {integration} (`{platform}`) не бе успешно поради невалиден порт.\n\nТрябва да премахнете тази настройка от вашия файл `configuration.yaml`, да рестартирате Home Assistant и конфигурирайте го ръчно."
-      },
-      "import_auth_error": {
-        "title": "Грешка при импортирането на YAML настройката от {host}:{port}",
-        "description": "Импортиране на YAML настройката от {host}:{port} инстанцията на {integration} (`{platform}`) неуспешно поради грешка при удостоверяване.\n\nТрябва да премахнете тази настройка от вашия `configuration.yaml` файл, да рестартирате Home Assistant и ръчно да го настройте."
-      },
-      "import_ssl_rejection": {
-        "title": "Въззникна грешка при импортирането на YAML настройката от {host}:{port}",
-        "description": "Импортиране на YAML настройката от {host}:{port} инстанцията на {integration} (`{platform}`) неуспешно поради отхвърляне на SSL.\n\nТрябва да премахнете тази настройка от вашия `configuration.yaml` файл, да рестартирате Home Assistant и ръчно да го настройте."
-      },
-      "import_cant_connect": {
-        "title": "Грешка при импортирането на YAML настройката от {host}:{port}",
-        "description": "Импортиране на YAML настройката от {host}:{port} инстанция на {integration} (`{platform}`) неуспешно поради неуспешно свързване.\n\nТрябва да премахнете тази настройка от вашия `configuration.yaml` файл, да рестартирате Home Assistant и ръчно да го настройте."
-      },
-      "import_general_error": {
-        "title": "Грешка при импортирането на YAML настройката от {host}:{port}",
-        "description": "Импортиране на YAML настройката от {host}:{port} инстанция на {integration} (`{platform}`) неуспешно поради неизвестна грешка.\n\nТрябва да премахнете тази настройка от вашия `configuration.yaml` файл, да рестартирате Home Assistant и ръчно да го настройте."
-      },
-      "import_already_configured": {
-        "title": "Инстанцията {host}:{port} вече съществува в UI, но може да се премахне",
-        "description": "YAML настройката {host}:{port} на инстанцията {integration} (`{platform}`) вече съществува в потребителския интерфейс и е игнориран при импортиране.\n\nТрябва да премахнете тази настройка от вашия `configuration.yaml` файл и да рестартирате Home Assistant."
-      },
-      "import_node_not_exist": {
-        "title": "Възелът {node} не съществува в {host}:{port}",
-        "description": "Възълът {node} на {host}:{port} инстанцията на интеграцията {integration} (`{platform}`) в YAML настройката не съществува в този случай и е игнориран при импортирането.\n\nТрябва да премахнете тази настройка от вашия `configuration.yaml` файл и да рестартирате Home Assistant."
-      },
-      "yaml_deprecated": {
-        "title": "Настройката на {integration} в YAML е остарял",
-        "description": "Настройката на {integration} (`{platform}`) в YAML е остарял и трябва да бъде премахнат {version}.\n\nРазрешете проблемите с импортирането и премахнете YAML настройката от вашия `configuration.yaml` файл."
-      },
       "resources_nonexistent": {
         "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
         "title": "{count} tracked resource(s) not found on {host}"
-      },
-      "no_permissions": {
-        "description": "Потребителят `{user}` няма необходимите права за всички функции.\n\nСледните функции не са достъпни от потребителя:\n`{errors}`\n\nПроверете потребителските права, както е описано в документацията.",
-        "title": "Потребителят `{user}` не притежава необходимите права"
       },
       "resources_forbidden": {
         "description": "User `{user}` may not read these resources. Grant the privilege noted after each one, on the path shown or one above it, and reload the integration:\n\n{items}\n\nThe permissions documentation lists the roles the integration needs.",
@@ -212,11 +172,7 @@
         "ssl_rejection": "Неуспешна проверка на SSL сертификат"
       },
       "abort": {
-        "no_nodes": "Не бяха върнати възли за хоста.",
-        "no_vms": "Няма виртуални машини или контейнери за този възел, записът за настройкаата ще бъде създаден за възела.",
         "changes_successful": "Промените са запазени успешно.",
-        "no_nodes_to_add": "Няма възли за добавяне.",
-        "node_already_exists": "Избраният възел вече съществува.",
         "auth_error": "Невалидно удостоверяване",
         "cant_connect": "Неуспешно свързване",
         "general_error": "Неочаквана грешка",
