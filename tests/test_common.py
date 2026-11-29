@@ -3,11 +3,11 @@
 """Tests changes to common module."""
 
 import json
-
-from pytest_homeassistant_custom_component.common import load_fixture
+from pathlib import Path
 
 
 def test_load_fixture():
     """Test load fixture."""
-    data = json.loads(load_fixture("test_data.json"))
+    fixture = Path(__file__).parent / "fixtures" / "test_data.json"
+    data = json.loads(fixture.read_text(encoding="utf-8"))
     assert data == {"test_key": "test_value"}
