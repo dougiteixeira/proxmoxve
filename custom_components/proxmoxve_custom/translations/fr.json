@@ -72,49 +72,9 @@
       }
     },
     "issues": {
-      "import_success": {
-        "title": "{host}:{port} a été importé depuis la configuration YAML",
-        "description": "La configuration YAML de {host}:{port} instance de {integration} (`{platform}`) a été importée automatiquement dans l'interface utilisateur.\n\nPeut être enlevé en toute sécurité de votre fichier `configuration.yaml`."
-      },
-      "import_invalid_port": {
-        "title": "Erreur lors de l'importation de la configuration YAML depuis {host}:{port}",
-        "description": "Importation de la configuration YAML depuis {host}: L'instance{port} de {integration} (`{platform}`) a échoué en raison d'un port invalide.\n\nVous devez supprimer cette configuration de votre fichier `configuration.yaml`, redémarrer Home Assistant et le configurer manuellement."
-      },
-      "import_auth_error": {
-        "title": "Erreur lors de l'importation de la configuration YAML depuis {host}:{port}",
-        "description": "Importation de la configuration YAML depuis {host}: L'instance{port} de {integration} (`{platform}`) a échoué en raison d'un port invalide.\n\nVous devez supprimer cette configuration de votre fichier `configuration.yaml`, redémarrer Home Assistant et le configurer manuellement."
-      },
-      "import_ssl_rejection": {
-        "title": "Erreur lors de l'importation de la configuration YAML depuis {host}:{port}",
-        "description": "Importation de la configuration YAML depuis {host}: L'instance{port} de {integration} (`{platform}`) a échoué en raison du rejet SSL.\n\nVous devez supprimer cette configuration de votre fichier `configuration.yaml`, redémarrer Home Assistant et la configurer manuellement."
-      },
-      "import_cant_connect": {
-        "title": "Erreur lors de l'importation de la configuration YAML depuis {host}:{port}",
-        "description": "Importation de la configuration YAML depuis {host}: L'instance{port} de {integration} (`{platform}`) a échoué en raison d'un échec de la connexion.\n\nVous devez supprimer cette configuration de votre fichier `configuration.yaml`, redémarrer Home Assistant et le configurer manuellement."
-      },
-      "import_general_error": {
-        "title": "Erreur lors de l'importation de la configuration YAML depuis {host}:{port}",
-        "description": "Importation de la configuration YAML depuis {host}: l'instance{port} de {integration} (`{platform}`) a échoué en raison d'une erreur inconnue.\n\nVous devez supprimer cette configuration de votre fichier `configuration.yaml`, redémarrer Home Assistant et le configurer manuellement."
-      },
-      "import_already_configured": {
-        "title": "L'instance {host}:{port} existe déjà dans l'interface utilisateur et peut être supprimée",
-        "description": "La configuration YAML de l'instace {host}:{port} de {integration} (`{platform}`) existe déjà dans l'interface utilisateur et a été ignorée lors de l'importation.\n\nVous devez supprimer cette configuration de votre fichier `configuration.yaml` et redémarrer Home Assistant."
-      },
-      "import_node_not_exist": {
-        "title": "Le nœud {node} n'existe pas dans {host}:{port}",
-        "description": "Le nœud {node} de la {host}:{port} instance de {integration} (`{platform}`) présente dans la configuration YAML n'existe pas dans cette instance et a été ignorée dans l'importation.\n\nVous devez supprimer cette configuration de votre fichier `configuration.yaml` et redémarrer Home Assistant."
-      },
-      "yaml_deprecated": {
-        "title": "La configuration de l' {integration} dans YAML est obsolète",
-        "description": "La configuration de l' {integration} (`{platform}`) dans YAML est obsolète et devrait être supprimée dans {version}.\n\nRésoudre les problèmes d'importation et supprimer la configuration YAML de votre fichier `configuration.yaml`."
-      },
       "resources_nonexistent": {
         "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
         "title": "{count} tracked resource(s) not found on {host}"
-      },
-      "no_permissions": {
-        "description": "L'utilisateur `{user}` n'a pas les permissions requises pour toutes les fonctionnalités.\n\nLes fonctionnalités suivantes ne sont pas accessibles par l'utilisateur :\n`{errors}`\n\nVérifiez les permissions de l'utilisateur telles que décrites dans la documentation.",
-        "title": "L'utilisateur `{user}` n'a pas les permissions requises"
       },
       "resources_forbidden": {
         "description": "User `{user}` may not read these resources. Grant the privilege noted after each one, on the path shown or one above it, and reload the integration:\n\n{items}\n\nThe permissions documentation lists the roles the integration needs.",
@@ -212,11 +172,7 @@
         "ssl_rejection": "Impossible de vérifier le certificat SSL"
       },
       "abort": {
-        "no_nodes": "L'hôte n'a retourné aucun nœud.",
-        "no_vms": "Ce nœud n'a aucune machine virtuelle ou conteneur, l'entrée de configuration va être créée pour le nœud.",
         "changes_successful": "Modifications enregistrées avec succès.",
-        "no_nodes_to_add": "Aucun nœud à ajouter.",
-        "node_already_exists": "Le nœud sélectionné existe déjà.",
         "auth_error": "Authentification incorrecte",
         "cant_connect": "Échec de la connexion",
         "general_error": "Erreur inattendue",
