@@ -2152,8 +2152,9 @@ class ProxmoxSensorEntity(ProxmoxEntity, SensorEntity):
             return None
 
         return {
-            attr: getattr(data, attr, False)
+            attr: value
             for attr in self.entity_description.extra_attrs
+            if (value := getattr(data, attr, UNDEFINED)) is not UNDEFINED
         }
 
 
