@@ -1301,24 +1301,3 @@ def device_info(
         via_device_id=via_device_id,
         serial_number=serial_number or None,
     )
-
-
-async def async_migrate_old_unique_ids(
-    hass: HomeAssistant, platform: Platform, entities
-) -> None:
-    """Migration of the unique id of disk entities."""
-    registry = er.async_get(hass)
-    for entity in entities:
-        entity_id = registry.async_get_entity_id(
-            platform, DOMAIN, entity["old_unique_id"]
-        )
-        if entity_id is not None:
-            LOGGER.debug(
-                "Migrating unique_id %s: from [%s] to [%s]",
-                entity_id,
-                entity["old_unique_id"],
-                entity["new_unique_id"],
-            )
-            registry.async_update_entity(
-                entity_id, new_unique_id=entity["new_unique_id"]
-            )
