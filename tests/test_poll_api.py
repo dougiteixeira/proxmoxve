@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Tests for how a refused API read turns into a repair issue."""
 
+from datetime import timedelta, timezone
 from http.client import RemoteDisconnected
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -22,12 +23,73 @@ from custom_components.proxmoxve_custom.const import (
     PROXMOX_CLIENT,
     ProxmoxType,
 )
-from custom_components.proxmoxve_custom.coordinator import poll_api
+from custom_components.proxmoxve_custom.coordinator import (
+    ProxmoxTaskCoordinator,
+    poll_api,
+)
 
 from .const import USER_INPUT_OK
 from .fake_api import NODE, Answers, FakeProxmox
 
 FORBIDDEN = ResourceException(403, "Forbidden", "Permission check failed")
+
+
+async def test_failed_tasks_use_configured_time_zone_once() -> None:
+    """Resolve the configured time zone once for all failed tasks."""
+    coordinator = object.__new__(ProxmoxTaskCoordinator)
+    coordinator.hass = MagicMock()
+    coordinator.hass.config.time_zone = "America/Sao_Paulo"
+    coordinator.hass.async_add_executor_job = AsyncMock(
+        return_value=[
+            {
+                "type": "backup",
+                "status": "error",
+                "starttime": 1735689600,
+                "endtime": 1735689660,
+            },
+            {
+                "type": "restore",
+                "status": "error",
+                "starttime": 1735689720,
+                "endtime": 1735689780,
+            },
+        ]
+    )
+    coordinator.config_entry = MagicMock()
+    coordinator.proxmox = MagicMock()
+    coordinator.node_name = "pve1"
+    coordinator.resource_id = "pve1"
+
+    with (
+        patch(
+            "custom_components.proxmoxve_custom.coordinator.time.time",
+            return_value=1735689900,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.coordinator.dt_util.async_get_time_zone",
+            new_callable=AsyncMock,
+            return_value=timezone(timedelta(hours=-3)),
+        ) as get_time_zone,
+    ):
+        data = await coordinator._async_update_data()
+
+    get_time_zone.assert_awaited_once_with("America/Sao_Paulo")
+    assert data.failed_count == 2
+    assert data.recent_failures == [
+        {
+            "type": "restore",
+            "starttime": "2024-12-31 21:02:00",
+            "endtime": "2024-12-31 21:03:00",
+            "status": "error",
+        },
+        {
+            "type": "backup",
+            "starttime": "2024-12-31 21:00:00",
+            "endtime": "2024-12-31 21:01:00",
+            "status": "error",
+        },
+    ]
+    assert data.last_failure_time == "2024-12-31 21:03:00"
 
 
 @pytest.mark.parametrize(
