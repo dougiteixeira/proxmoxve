@@ -19,7 +19,6 @@ from homeassistant.const import CONF_HOST, CONF_USERNAME
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from proxmoxer import AuthenticationError, ProxmoxAPI
 from proxmoxer.core import ResourceException
@@ -50,6 +49,7 @@ from .const import (
     SMART_READS_PER_NODE,
     SMART_UPDATE_INTERVAL,
     TASKS_UPDATE_INTERVAL,
+    UNDEFINED,
     UPDATE_INTERVAL,
     UPDATE_INTERVAL_CHOICES,
     ProxmoxType,
@@ -93,6 +93,7 @@ if TYPE_CHECKING:
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.typing import UndefinedType
 
 
 def _try_parse_float(raw: object) -> float | None:

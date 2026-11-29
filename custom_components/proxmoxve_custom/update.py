@@ -13,11 +13,10 @@ from homeassistant.components.update import (
     UpdateEntityFeature,
 )
 from homeassistant.const import CONF_HOST, CONF_PORT, EntityCategory
-from homeassistant.helpers.typing import UNDEFINED
 from packaging.version import InvalidVersion, Version
 
 from . import device_info
-from .const import CONF_NODES, COORDINATORS, RESOURCE_CALLBACKS, ProxmoxType
+from .const import CONF_NODES, COORDINATORS, RESOURCE_CALLBACKS, UNDEFINED, ProxmoxType
 from .discovery import selected
 from .entity import ProxmoxEntity, ProxmoxEntityDescription
 

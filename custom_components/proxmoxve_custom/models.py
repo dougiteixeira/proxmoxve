@@ -7,7 +7,7 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING
 
-from homeassistant.helpers.typing import UNDEFINED
+from .const import UNDEFINED
 
 if TYPE_CHECKING:
     from datetime import datetime
