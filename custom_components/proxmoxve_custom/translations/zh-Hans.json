@@ -72,49 +72,9 @@
       }
     },
     "issues": {
-      "import_success": {
-        "title": "成功导入 {host}:{port} 的 YAML 配置",
-        "description": "{host}:{port} 实例的 {integration} 集成 (`{platform}`) 配置已成功导入到 UI 中。\n\n现在可以安全地从 `configuration.yaml` 文件中删除相应配置。"
-      },
-      "import_invalid_port": {
-        "title": "YAML 配置导入失败：{host}:{port}",
-        "description": "因端口号无效，无法导入 {host}:{port} 实例的 {integration} 集成 (`{platform}`) 配置。\n\n请从 `configuration.yaml` 中删除此配置，重启 Home Assistant 后手动配置。"
-      },
-      "import_auth_error": {
-        "title": "YAML 配置导入失败：{host}:{port}",
-        "description": "因身份验证错误，无法导入 {host}:{port} 实例的 {integration} 集成 (`{platform}`) 配置。\n\n请从 `configuration.yaml` 中删除此配置，重启 Home Assistant 后手动配置。"
-      },
-      "import_ssl_rejection": {
-        "title": "YAML 配置导入失败：{host}:{port}",
-        "description": "因 SSL 证书验证失败，无法导入 {host}:{port} 实例的 {integration} 集成 (`{platform}`) 配置。\n\n请从 `configuration.yaml` 中删除此配置，重启 Home Assistant 后手动配置。"
-      },
-      "import_cant_connect": {
-        "title": "YAML 配置导入失败：{host}:{port}",
-        "description": "因连接失败，无法导入 {host}:{port} 实例的 {integration} 集成 (`{platform}`) 配置。\n\n请从 `configuration.yaml` 中删除此配置，重启 Home Assistant 后手动配置。"
-      },
-      "import_general_error": {
-        "title": "YAML 配置导入失败：{host}:{port}",
-        "description": "因未知错误，无法导入 {host}:{port} 实例的 {integration} 集成 (`{platform}`) 配置。\n\n请从 `configuration.yaml` 中删除此配置，重启 Home Assistant 后手动配置。"
-      },
-      "import_already_configured": {
-        "title": "实例 {host}:{port} 已在 UI 中配置完成",
-        "description": "{host}:{port} 实例的 {integration} 集成 (`{platform}`) 配置已存在于 UI 中，导入时已跳过。\n\n请从 `configuration.yaml` 中删除此配置并重启 Home Assistant。"
-      },
-      "import_node_not_exist": {
-        "title": "节点 {node} 在 {host}:{port} 中不存在",
-        "description": "YAML 配置中指定的节点 {node} 在 {integration}（`{platform}`）的 {host}:{port} 实例中不存在，导入时已忽略。\n\n请从 `configuration.yaml` 中删除此配置并重启 Home Assistant。"
-      },
-      "yaml_deprecated": {
-        "title": "{integration} 的 YAML 配置方式已弃用",
-        "description": "{platform} 的 {integration} 集成 YAML 配置方式已弃用，将在 {version} 版本中移除。\n\n请解决导入问题并从 `configuration.yaml` 中删除 YAML 配置。"
-      },
       "resources_nonexistent": {
         "description": "这些资源正在被跟踪，但 `{host}:{port}` 上的集群并未列出它们。请在集成选项中移除它们——如果它们确实存在，可能是用户 `{user}` 缺少查看权限，每项后面已注明：\n\n{items}",
         "title": "{count} 个被跟踪的资源在 {host} 上未找到"
-      },
-      "no_permissions": {
-        "description": "用户 `{user}` 缺少访问所有功能所需的权限。\n\n以下功能无法访问：\n`{errors}`\n\n请参考文档检查用户权限设置。",
-        "title": "用户 `{user}` 权限不足"
       },
       "resources_forbidden": {
         "description": "用户 `{user}` 可能无权读取这些资源。请在所示路径或其上一级路径授予每项后面注明的权限，然后重新加载集成：\n\n{items}\n\n权限文档中列出了该集成所需的角色。",
@@ -212,11 +172,7 @@
         "ssl_rejection": "SSL 证书验证失败，请确保证书有效或禁用验证"
       },
       "abort": {
-        "no_nodes": "主机未返回任何节点",
-        "no_vms": "此节点没有虚拟机或容器，配置条目将为节点创建",
         "changes_successful": "更改已成功保存",
-        "no_nodes_to_add": "没有可添加的节点",
-        "node_already_exists": "所选节点已存在",
         "auth_error": "身份验证失败",
         "cant_connect": "连接失败",
         "general_error": "未知错误",

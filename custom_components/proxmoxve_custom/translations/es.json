@@ -72,49 +72,9 @@
       }
     },
     "issues": {
-      "import_success": {
-        "title": "{host}:{port} fue importado desde la configuración YAML",
-        "description": "La configuración YAML de {host}: instancia{port} de {integration} (`{platform}`) ha sido importada en la interfaz de usuario automáticamente.\n\nPuede ser eliminado de forma segura de su archivo `configuration.yaml`."
-      },
-      "import_invalid_port": {
-        "title": "Error al importar la configuración YAML desde {host}:{port}",
-        "description": "La importación de la configuración YAML de la instancia {host}:{port} de {integration} (`{platform}`) ha fallado debido a un puerto no válido.\n\nDebe eliminar esta configuración de su archivo `configuration.yaml`, reiniciar Home Assistant y configurarla manualmente."
-      },
-      "import_auth_error": {
-        "title": "Error al importar la configuración YAML desde {host}:{port}",
-        "description": "La importación de la configuración YAML de la instancia {host}:{port} de {integration} (`{platform}`) ha fallado debido a un error de autenticación.\n\nDebe eliminar esta configuración de su archivo `configuration.yaml`, reiniciar Home Assistant y configurarla manualmente."
-      },
-      "import_ssl_rejection": {
-        "title": "Error al importar la configuración YAML desde {host}:{port}",
-        "description": "La importación de la configuración YAML de la instancia {host}:{port} de {integration} (`{platform}`) ha fallado debido al rechazo de SSL.\n\nDebe eliminar esta configuración de su archivo `configuration.yaml`, reiniciar Home Assistant y configurarla manualmente."
-      },
-      "import_cant_connect": {
-        "title": "Error al importar la configuración YAML desde {host}:{port}",
-        "description": "La importación de la configuración YAML de la instancia {host}:{port} de {integration} (`{platform}`) ha fallado debido a un error de conexión.\n\nDebe eliminar esta configuración de su archivo `configuration.yaml`, reiniciar Home Assistant y configurarla manualmente."
-      },
-      "import_general_error": {
-        "title": "Error al importar la configuración YAML desde {host}:{port}",
-        "description": "La importación de la configuración YAML de la instancia {host}:{port} de {integration} (`{platform}`) ha fallado debido a un error desconocido.\n\nDebe eliminar esta configuración de su archivo `configuration.yaml`, reiniciar Home Assistant y configurarla manualmente."
-      },
-      "import_already_configured": {
-        "title": "La instancia {host}:{port} ya existe en la interfaz de usuario, se puede eliminar",
-        "description": "La configuración YAML de instace {host}:{port} de {integration} (`{platform}`) ya existe en la interfaz de usuario y se ha ignorado en la importación.\n\nDebe eliminar esta configuración de su archivo `configuration.yaml` y reiniciar Home Assistant."
-      },
-      "import_node_not_exist": {
-        "title": "El nodo {node} no existe en {host}:{port}",
-        "description": "El {node} del {host}: instancia{port} de {integration} (`{platform}`) presente en la configuración YAML no existe en esta instancia y fue ignorado en la importación.\n\nDebe eliminar esta configuración de su archivo `configuration.yaml` y reiniciar Home Assistant."
-      },
-      "yaml_deprecated": {
-        "title": "La configuración de la {integration} en YAML está obsoleta",
-        "description": "La configuración de la {integration} (`{platform}`) en YAML está obsoleta y debe ser eliminada en {version}.\n\nResuelve los problemas de importación y elimina la configuración YAML de tu archivo `configuration.yaml`."
-      },
       "resources_nonexistent": {
         "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
         "title": "{count} tracked resource(s) not found on {host}"
-      },
-      "no_permissions": {
-        "description": "El usuario `{user}` no tiene los permisos necesarios para todas las características.\n\nLas siguientes características no son accesibles por el usuario:\n`{errors}`\n\nCompruebe los permisos de usuario tal y como se describe en la documentación.",
-        "title": "El usuario `{user}` no tiene los permisos necesarios"
       },
       "resources_forbidden": {
         "description": "User `{user}` may not read these resources. Grant the privilege noted after each one, on the path shown or one above it, and reload the integration:\n\n{items}\n\nThe permissions documentation lists the roles the integration needs.",
@@ -212,11 +172,7 @@
         "ssl_rejection": "No se pudo verificar el certificado SSL"
       },
       "abort": {
-        "no_nodes": "No se devolvió ningún nodo para el host.",
-        "no_vms": "No hay máquinas virtuales o contenedores para este nodo, la entrada de configuración será creada para el nodo.",
         "changes_successful": "Cambios guardados correctamente.",
-        "no_nodes_to_add": "No hay nodos para añadir.",
-        "node_already_exists": "El nodo seleccionado ya existe.",
         "auth_error": "Autentificación no válida",
         "cant_connect": "Error al conectar",
         "general_error": "Error inesperado",
