@@ -72,49 +72,9 @@
       }
     },
     "issues": {
-      "import_success": {
-        "title": "{host}:{port} was imported from YAML configuration",
-        "description": "The YAML configuration of {host}:{port} instance of {integration} (`{platform}`) has been imported into the UI automatically.\n\nCan be safely removed from your `configuration.yaml` file."
-      },
-      "import_invalid_port": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to invalid port.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
-      },
-      "import_auth_error": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to authentication error.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
-      },
-      "import_ssl_rejection": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to SSL rejection.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
-      },
-      "import_cant_connect": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to connection failed.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
-      },
-      "import_general_error": {
-        "title": "Error in importing YAML configuration from {host}:{port}",
-        "description": "Importing YAML configuration from {host}:{port} instance of {integration} (`{platform}`) failed due to unknown error.\n\nYou must remove this configuration from your `configuration.yaml` file, restart Home Assistant and configure it manually."
-      },
-      "import_already_configured": {
-        "title": "The instance {host}:{port} already exists in the UI, can be removed",
-        "description": "The YAML configuration of instace {host}:{port} of {integration} (`{platform}`) already exists in the UI and was ignored on import.\n\nYou must remove this configuration from your `configuration.yaml` file and restart Home Assistant."
-      },
-      "import_node_not_exist": {
-        "title": "Node {node} does not exist in {host}:{port}",
-        "description": "The {node} of the {host}:{port} instance of {integration} (`{platform}`) present in the YAML configuration does not exist in this instance and was ignored in the import.\n\nYou must remove this configuration from your `configuration.yaml` file and restart Home Assistant."
-      },
-      "yaml_deprecated": {
-        "title": "Configuration of the {integration} in YAML is deprecated",
-        "description": "Configuration of the {integration} (`{platform}`) in YAML is deprecated and should be removed in {version}.\n\nResolve the import issues and remove the YAML configuration from your `configuration.yaml` file."
-      },
       "resources_nonexistent": {
         "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
         "title": "{count} tracked resource(s) not found on {host}"
-      },
-      "no_permissions": {
-        "description": "The user `{user}` does not have the required permissions for all features.\n\nThe following features are not accessible by the user:\n`{errors}`\n\nCheck the user permissions as described in the documentation.",
-        "title": "User `{user}` does not have the required permissions"
       },
       "resources_forbidden": {
         "description": "User `{user}` may not read these resources. Grant the privilege noted after each one, on the path shown or one above it, and reload the integration:\n\n{items}\n\nThe permissions documentation lists the roles the integration needs.",
@@ -212,11 +172,7 @@
         "ssl_rejection": "Could not verify the SSL certificate"
       },
       "abort": {
-        "no_nodes": "No nodes were returned for the host.",
-        "no_vms": "There are no virtual machines or containers for this node, the configuration entry will be created for the node.",
         "changes_successful": "Changes saved successfully.",
-        "no_nodes_to_add": "No nodes to add.",
-        "node_already_exists": "The selected node already exists.",
         "auth_error": "Invalid authentication",
         "cant_connect": "Failed to connect",
         "general_error": "Unexpected error",
