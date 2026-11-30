@@ -633,7 +633,9 @@ def async_merge_shared_storages(
             config_entry.entry_id,
         )
         if device is not None:
-            dev_reg.async_remove_device(device.id)
+            dev_reg.async_update_device(
+                device.id, remove_config_entry_id=config_entry.entry_id
+            )
 
     LOGGER.info(
         "Shared storage is tracked once now: %s kept, %s merged away",

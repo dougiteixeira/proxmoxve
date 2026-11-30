@@ -612,7 +612,7 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
             (DOMAIN, device_identifier), entry_id
         )
         if device is not None:
-            dev_reg.async_remove_device(device.id)
+            dev_reg.async_update_device(device.id, remove_config_entry_id=entry_id)
             LOGGER.debug("Device %s (%s) removed", device.name, device.id)
         return True
 

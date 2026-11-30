@@ -173,6 +173,46 @@ async def test_removal_preserves_other_entry_with_same_mac(
     assert ent_reg.async_get(entity.entity_id) is not None
 
 
+@pytest.mark.parametrize("removal", ["options", "stale", "discovery"])
+async def test_removal_only_detaches_own_config_entry(
+    hass: HomeAssistant, removal: str
+) -> None:
+    """Legacy shared devices must not be deleted outright."""
+    entry = MockConfigEntry(domain=DOMAIN, data=USER_INPUT_OK)
+    other_entry = MockConfigEntry(domain="router", data={})
+    entry.add_to_hass(hass)
+    other_entry.add_to_hass(hass)
+    identifier = f"{entry.entry_id}_NODE_pve2"
+    device = MagicMock(
+        id="shared_device",
+        identifiers={(DOMAIN, identifier)},
+        config_entries={entry.entry_id, other_entry.entry_id},
+    )
+    dev_reg = MagicMock(spec=dr.DeviceRegistry)
+    dev_reg.async_get_device_by_identifier.return_value = device
+    with (
+        patch.object(dr, "async_get", return_value=dev_reg),
+        patch.object(dr, "async_entries_for_config_entry", return_value=[device]),
+    ):
+        if removal == "options":
+            flow = ProxmoxOptionsFlowHandler()
+            flow.hass = hass
+            assert await flow.async_remove_device(entry.entry_id, identifier)
+        elif removal == "stale":
+            remove_stale_devices(hass, entry, EVERYTHING)
+        else:
+            remove_resource_devices(
+                hass,
+                entry,
+                {CONF_NODES: ["pve2"], CONF_QEMU: [], CONF_LXC: [], CONF_STORAGE: []},
+            )
+
+    dev_reg.async_update_device.assert_called_once_with(
+        device.id, remove_config_entry_id=entry.entry_id
+    )
+    dev_reg.async_remove_device.assert_not_called()
+
+
 async def test_options_removal_does_not_create_missing_device(
     hass: HomeAssistant,
 ) -> None:
