@@ -71,8 +71,8 @@ async def test_failed_tasks_state(
     attrs = payload["attributes"]
     if task_status == "OK":
         assert payload["state"] == "0"
-        assert "recent_failures" not in attrs
-        assert "last_failure_time" not in attrs
+        assert attrs["recent_failures"] == []
+        assert attrs["last_failure_time"] is None
         return
 
     assert payload["state"] == "1"
