@@ -3300,8 +3300,8 @@ class ProxmoxTaskCoordinator(ProxmoxCoordinator):
                 type=ProxmoxType.Tasks,
                 node=self.node_name,
                 failed_count=0,
-                recent_failures=UNDEFINED,
-                last_failure_time=UNDEFINED,
+                recent_failures=[],
+                last_failure_time=None,
             )
 
         # Filter for failed tasks in the last 24 hours (86400 seconds)
@@ -3347,8 +3347,8 @@ class ProxmoxTaskCoordinator(ProxmoxCoordinator):
 
         # Sort by start time (most recent first) and limit to 10 recent failures
         failed_tasks.sort(key=lambda x: x["starttime"], reverse=True)
-        recent_failures = failed_tasks[:10] if failed_tasks else UNDEFINED
-        last_failure_time = failed_tasks[0]["endtime"] if failed_tasks else UNDEFINED
+        recent_failures = failed_tasks[:10] if failed_tasks else []
+        last_failure_time = failed_tasks[0]["endtime"] if failed_tasks else None
 
         return ProxmoxTaskData(
             type=ProxmoxType.Tasks,
