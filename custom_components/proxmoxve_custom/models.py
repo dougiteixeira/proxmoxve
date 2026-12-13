@@ -109,7 +109,7 @@ class ProxmoxVMData:
     # The memory the VM costs the host, which is more than what the guest
     # reports using: device models, migration buffers and the like.
     memory_of_host: float | UndefinedType = UNDEFINED
-    # Hardware addresses of the VM's configured network interfaces, read once.
+    # Hardware addresses of the VM's configured network interfaces.
     # Home Assistant merges devices on them, so the VM can be the same device
     # as the one a network integration sees.
     mac_addresses: tuple[str, ...] = ()
@@ -164,9 +164,9 @@ class ProxmoxLXCData:
     pressure_io_full: float | UndefinedType = UNDEFINED
     pressure_memory_some: float | UndefinedType = UNDEFINED
     pressure_memory_full: float | UndefinedType = UNDEFINED
-    # Hardware addresses of the container's configured network interfaces,
-    # read once. Home Assistant merges devices on them, so the container can
-    # be the same device as the one a network integration sees.
+    # Hardware addresses of the container's configured network interfaces.
+    # Home Assistant merges devices on them, so the container can be the same
+    # device as the one a network integration sees.
     mac_addresses: tuple[str, ...] = ()
 
 

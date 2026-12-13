@@ -96,6 +96,7 @@ from .coordinator import (
     forget_untracked_guest_agents,
     read_node_list,
     shared_resources,
+    usable_mac_connections,
 )
 from .discovery import (
     discovered_resources,
@@ -128,8 +129,6 @@ from .storage import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Event, HomeAssistant
     from proxmoxer import ProxmoxAPI
@@ -1085,50 +1084,6 @@ async def async_remove_config_entry_device(
     """Remove a config entry from a device."""
     # Home Assistant calls this to authorize manual removal, then removes the device.
     return True
-
-
-def usable_mac_connections(
-    hass: HomeAssistant,
-    config_entry: ConfigEntry,
-    macs: Iterable[str],
-    identifier: str,
-) -> set[tuple[str, str]]:
-    """
-    Return the addresses this device may claim as its own.
-
-    Home Assistant gives a connection to one device per config entry, and
-    two nodes can report the same address: the listing names a port after
-    its permanent address, and a board that keeps that address in shared
-    flash hands out the same one twice. The node then overrides it in its
-    own configuration, while the listing still shows the original.
-
-    Claiming an address a sibling already has is refused, and the refusal
-    used to fail the whole entry at setup - reported upstream in #700 by
-    someone whose two nodes share an onboard Intel controller. The node
-    keeps everything else and simply goes without that connection.
-    """
-    dev_reg = dr.async_get(hass)
-    ours = (DOMAIN, identifier)
-    free: set[tuple[str, str]] = set()
-    for mac in macs:
-        connection = (dr.CONNECTION_NETWORK_MAC, mac)
-        # Scoped to this entry: a connection is unique within one, and
-        # another integration holding the same address is none of our
-        # business.
-        holder = dev_reg.async_get_device_by_connection(
-            connection, config_entry.entry_id
-        )
-        if holder is not None and ours not in holder.identifiers:
-            LOGGER.warning(
-                "The address %s is reported by more than one device and already "
-                "belongs to %s; leaving it off %s",
-                mac,
-                holder.name or holder.id,
-                identifier,
-            )
-            continue
-        free.add(connection)
-    return free
 
 
 def device_info(

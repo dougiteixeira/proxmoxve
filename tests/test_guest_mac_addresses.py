@@ -59,10 +59,10 @@ def test_parse_guest_mac_addresses_filters_invalid_and_duplicates() -> None:
     assert parse_guest_mac_addresses([]) == ()
 
 
-async def test_guest_devices_carry_their_mac_addresses_and_read_config_once(
+async def test_guest_devices_carry_their_mac_addresses(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
-    """Test QEMU and LXC devices carry MAC connections and cache `/config`."""
+    """Test QEMU and LXC devices carry their configured MAC connections."""
     await _setup(hass, current_entry)
     dev_reg = dr.async_get(hass)
     entry_id = current_entry.entry_id
@@ -78,13 +78,164 @@ async def test_guest_devices_carry_their_mac_addresses_and_read_config_once(
     assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:03")}
     assert ct.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:04")}
 
-    # Refresh both coordinators and confirm `/config` is not polled again.
+
+async def test_retry_after_failed_config_read_updates_guest_device_connections(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test a successful `/config` retry adds MAC connections to existing devices."""
+    original_qemu_cfg = fake_api.routes[f"nodes/{NODE}/qemu/101/config"]
+    original_lxc_cfg = fake_api.routes[f"nodes/{NODE}/lxc/100/config"]
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = ResourceException(
+        500, "Internal Server Error", "Temporary failure"
+    )
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = ResourceException(
+        500, "Internal Server Error", "Temporary failure"
+    )
+
+    await _setup(hass, current_entry)
+    dev_reg = dr.async_get(hass)
+    entry_id = current_entry.entry_id
+
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    ct = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_LXC_100"), entry_id
+    )
+    assert vm is not None
+    assert ct is not None
+    assert vm.connections == set()
+    assert ct.connections == set()
+
+    # Recover `/config` and refresh both coordinators.
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = original_qemu_cfg
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = original_lxc_cfg
     await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
     await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
     await hass.async_block_till_done()
 
-    assert fake_api.paths().count(f"nodes/{NODE}/qemu/101/config") == 1
-    assert fake_api.paths().count(f"nodes/{NODE}/lxc/100/config") == 1
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    ct = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_LXC_100"), entry_id
+    )
+    assert vm is not None
+    assert ct is not None
+    assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:03")}
+    assert ct.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:04")}
+
+
+async def test_guest_mac_changes_replace_stale_connections_on_refresh_and_reload(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test MAC changes drop stale addresses on refresh and across reload."""
+    await _setup(hass, current_entry)
+    dev_reg = dr.async_get(hass)
+    entry_id = current_entry.entry_id
+
+    # Change VM's MAC and remove container's NIC.
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = {
+        "net0": "virtio=02:00:0A:01:02:13,bridge=vmbr0",
+    }
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = {
+        "rootfs": "local-lvm:vm-100-disk-0,size=8G",
+    }
+    await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
+    await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
+    await hass.async_block_till_done()
+
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    ct = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_LXC_100"), entry_id
+    )
+    assert vm is not None
+    assert ct is not None
+    assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:13")}
+    assert ct.connections == set()
+
+    # Change VM's MAC again and reload the config entry; old MAC must not remain.
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = {
+        "net0": "virtio=02:00:0A:01:02:23,bridge=vmbr0",
+    }
+    await hass.config_entries.async_reload(entry_id)
+    await hass.async_block_till_done()
+
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    assert vm is not None
+    assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:23")}
+
+
+async def test_temporary_config_read_failure_preserves_existing_mac_connections(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test a temporary `/config` failure does not clear existing MAC connections."""
+    await _setup(hass, current_entry)
+    dev_reg = dr.async_get(hass)
+    entry_id = current_entry.entry_id
+
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = ResourceException(
+        500, "Internal Server Error", "Temporary failure"
+    )
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = ResourceException(
+        500, "Internal Server Error", "Temporary failure"
+    )
+    await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
+    await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
+    await hass.async_block_till_done()
+
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    ct = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_LXC_100"), entry_id
+    )
+    assert vm is not None
+    assert ct is not None
+    assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:03")}
+    assert ct.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:04")}
+    assert current_entry.runtime_data[COORDINATORS]["qemu_101"].data.mac_addresses == (
+        "02:00:0a:01:02:03",
+    )
+    assert current_entry.runtime_data[COORDINATORS]["lxc_100"].data.mac_addresses == (
+        "02:00:0a:01:02:04",
+    )
+
+
+async def test_retry_with_duplicate_mac_respects_sibling_collision_filtering(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test a recovered guest config does not steal a MAC held by a sibling device."""
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = ResourceException(
+        500, "Internal Server Error", "Temporary failure"
+    )
+
+    await _setup(hass, current_entry)
+    dev_reg = dr.async_get(hass)
+    entry_id = current_entry.entry_id
+
+    # LXC recovers with the same MAC already claimed by QEMU 101.
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = {
+        "net0": "name=eth0,bridge=vmbr0,hwaddr=02:00:0A:01:02:03,type=veth",
+    }
+    await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
+    await hass.async_block_till_done()
+
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    ct = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_LXC_100"), entry_id
+    )
+    assert vm is not None
+    assert ct is not None
+    assert vm.id != ct.id
+    assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:03")}
+    assert ct.connections == set()
 
 
 async def test_guest_device_shares_mac_connection_with_network_integration(

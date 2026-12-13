@@ -89,7 +89,7 @@ from .models import (
 from .storage import is_shared_storage_id, storage_entries, storage_name
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Iterable
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
@@ -2419,8 +2419,8 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
         self.proxmox = proxmox
         self.node_name: str
         self.resource_id = qemu_id
-        # Read once from `nodes/{node}/qemu/{vmid}/config`: None until the
-        # config has answered, then a tuple (possibly empty).
+        # Last successfully read MAC addresses from `nodes/{node}/qemu/{vmid}/config`:
+        # kept across temporary `/config` read failures so existing connections are preserved.
         self._mac_addresses: tuple[str, ...] | None = None
 
     async def _poll_guest_agent(self, api_path: str, feature: str) -> Any:
@@ -2606,13 +2606,18 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
                     addresses = parse_guest_addresses(ProxmoxType.QEMU, interfaces)
 
         snapshots = await poll_snapshots(self, ProxmoxType.QEMU, node_name)
-        if self._mac_addresses is None:
-            self._mac_addresses = await poll_guest_mac_addresses(
-                self, ProxmoxType.QEMU, node_name
-            )
+        polled_macs = await poll_guest_mac_addresses(self, ProxmoxType.QEMU, node_name)
+        if polled_macs is not None:
+            self._mac_addresses = polled_macs
         mac_addresses = self._mac_addresses or ()
 
-        update_guest_device(self, ProxmoxType.QEMU, node_name, api_status.get("name"))
+        update_guest_device(
+            self,
+            ProxmoxType.QEMU,
+            node_name,
+            api_status.get("name"),
+            polled_macs,
+        )
 
         memory_total = api_status.get("maxmem", UNDEFINED)
         memory_used = qemu_memory_used(api_status)
@@ -2698,8 +2703,8 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
         self.proxmox = proxmox
         self.node_name: str
         self.resource_id = container_id
-        # Read once from `nodes/{node}/lxc/{vmid}/config`: None until the
-        # config has answered, then a tuple (possibly empty).
+        # Last successfully read MAC addresses from `nodes/{node}/lxc/{vmid}/config`:
+        # kept across temporary `/config` read failures so existing connections are preserved.
         self._mac_addresses: tuple[str, ...] | None = None
 
     async def _async_update_data(self) -> ProxmoxLXCData:
@@ -2740,10 +2745,9 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
             raise UpdateFailed(msg)
 
         snapshots = await poll_snapshots(self, ProxmoxType.LXC, node_name)
-        if self._mac_addresses is None:
-            self._mac_addresses = await poll_guest_mac_addresses(
-                self, ProxmoxType.LXC, node_name
-            )
+        polled_macs = await poll_guest_mac_addresses(self, ProxmoxType.LXC, node_name)
+        if polled_macs is not None:
+            self._mac_addresses = polled_macs
         mac_addresses = self._mac_addresses or ()
         addresses = parse_guest_addresses(ProxmoxType.LXC, None)
         if api_status.get("status") == "running":
@@ -2764,7 +2768,13 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
                 interfaces = None
             addresses = parse_guest_addresses(ProxmoxType.LXC, interfaces)
 
-        update_guest_device(self, ProxmoxType.LXC, node_name, api_status.get("name"))
+        update_guest_device(
+            self,
+            ProxmoxType.LXC,
+            node_name,
+            api_status.get("name"),
+            polled_macs,
+        )
 
         return ProxmoxLXCData(
             type=ProxmoxType.LXC,
@@ -3447,22 +3457,67 @@ class ProxmoxTaskCoordinator(ProxmoxCoordinator):
         )
 
 
+def usable_mac_connections(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    macs: Iterable[str],
+    identifier: str,
+) -> set[tuple[str, str]]:
+    """
+    Return the addresses this device may claim as its own.
+
+    Home Assistant gives a connection to one device per config entry, and
+    two nodes can report the same address: the listing names a port after
+    its permanent address, and a board that keeps that address in shared
+    flash hands out the same one twice. The node then overrides it in its
+    own configuration, while the listing still shows the original.
+
+    Claiming an address a sibling already has is refused, and the refusal
+    used to fail the whole entry at setup - reported upstream in #700 by
+    someone whose two nodes share an onboard Intel controller. The node
+    keeps everything else and simply goes without that connection.
+    """
+    dev_reg = dr.async_get(hass)
+    ours = (DOMAIN, identifier)
+    free: set[tuple[str, str]] = set()
+    for mac in macs:
+        connection = (dr.CONNECTION_NETWORK_MAC, mac)
+        # Scoped to this entry: a connection is unique within one, and
+        # another integration holding the same address is none of our
+        # business.
+        holder = dev_reg.async_get_device_by_connection(
+            connection, config_entry.entry_id
+        )
+        if holder is not None and ours not in holder.identifiers:
+            LOGGER.warning(
+                "The address %s is reported by more than one device and already "
+                "belongs to %s; leaving it off %s",
+                mac,
+                holder.name or holder.id,
+                identifier,
+            )
+            continue
+        free.add(connection)
+    return free
+
+
 def update_guest_device(
     self,
     api_category: ProxmoxType,
     node_name: str,
     guest_name: str | None = None,
+    mac_addresses: tuple[str, ...] | None = None,
 ) -> None:
-    """Keep the guest's device on its node, and under the name Proxmox has."""
+    """Keep the guest's device on its node, under Proxmox's name, with current MACs."""
     dev_reg = dr.async_get(self.hass)
+    identifier = (
+        f"{self.config_entry.entry_id}_{api_category.upper()}_{self.resource_id}"
+    )
     # Scoped to this config entry: identifiers are only unique within one, so
     # async_get_device can resolve to a device belonging to a different
     # integration that happens to share the pair.
     device = dev_reg.async_get_device_by_identifier(
-        (
-            DOMAIN,
-            f"{self.config_entry.entry_id}_{api_category.upper()}_{self.resource_id}",
-        ),
+        (DOMAIN, identifier),
         self.config_entry.entry_id,
     )
     if device is None:
@@ -3504,6 +3559,33 @@ def update_guest_device(
             via_device_id=via_device_id,
             entry_type=dr.DeviceEntryType.SERVICE,
         )
+    if mac_addresses is not None:
+        # Replace only MAC connections (preserving any non-MAC connections) so
+        # retries populate missing addresses and interface changes drop stale ones.
+        usable = usable_mac_connections(
+            self.hass, self.config_entry, mac_addresses, identifier
+        )
+        non_mac = {
+            conn for conn in device.connections if conn[0] != dr.CONNECTION_NETWORK_MAC
+        }
+        desired_connections = non_mac | usable
+        if device.connections != desired_connections:
+            LOGGER.debug(
+                "Update device %s - connections: old=%s, new=%s",
+                self.resource_id,
+                sorted(device.connections),
+                sorted(desired_connections),
+            )
+            try:
+                dev_reg.async_update_device(
+                    device.id, new_connections=desired_connections
+                )
+            except dr.DeviceInfoError:
+                LOGGER.warning(
+                    "Device %s could not be updated with connections %s",
+                    identifier,
+                    sorted(desired_connections),
+                )
 
 
 # Keyword-only arguments are not an option here: every caller reaches this
