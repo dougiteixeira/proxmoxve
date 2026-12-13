@@ -28,11 +28,13 @@ Below is a summary of the permissions for each integration feature. I suggest yo
 |Read the physical disks' SMART data and the ZFS pools|Read only|HomeAssistant.Audit|Sys.Audit, and it has to be granted on `/` — Proxmox checks these two reads against the root, so a Sys.Audit that covers only `/nodes/<name>` lists the disks and is refused for everything behind them|
 |Read the QEMU guest agent: a VM's disk usage from inside the guest, its IP addresses, whether the agent answers, and the guest file sensor|Read only|HomeAssistant.GuestAgent|VM.GuestAgent.Audit, plus VM.GuestAgent.FileRead for the file sensor — VM.GuestAgent.Unrestricted satisfies either of them on its own (Proxmox VE 8: VM.Monitor for both)|
 |Perform commands on the node (shutdown, restart, start all, shutdown all)|Management permission|HomeAssistant.NodePowerMgmt|Sys.PowerMgmt|
-|Get information about available package updates to display on sensors (integration does not trigger the update)|Read only|HomeAssistant.Audit|Sys.Audit or Sys.Modify on `/nodes/<name>`; either privilege is sufficient|
+|Get information about available package updates to display on sensors (integration does not trigger the update)|Read only operation; management privilege required on older versions|HomeAssistant.Audit (`pve-manager` 9.2.31+); HomeAssistant.Update (older versions)|Sys.Audit or Sys.Modify on `/nodes/<name>` starting with `pve-manager` 9.2.31; older versions, including Proxmox VE 8, require Sys.Modify|
 |Perform commands on VM/CT (start, shutdown, restart, suspend, resume and hibernate)|Management permission|HomeAssistant.VMPowerMgmt|VM.PowerMgmt|
 |Create snapshots with the `Create snapshot` button|Management permission|HomeAssistant.VMSnapshot|VM.Snapshot|
 |Start backups with the backup buttons and the `proxmoxve_custom.backup` action|Management permission|HomeAssistant.Backup|VM.Backup on the guests, Datastore.AllocateSpace on the backup storage|
 |**(Optional, separate user/token — see [Cluster HA Administration](entities.md#cluster-ha-administration-advanced-optional))** Arm/Disarm HA and read the HA-managed resource list and cluster HA status, root-scoped (`/`)|Cluster-wide management permission|HomeAssistant.ClusterHA|Sys.Console, Sys.Audit|
+
+For package update monitoring, check the installed `pve-manager` package version with `pveversion`, not just the Proxmox VE major version. See [Package updates](entities.md#package-updates) for the upstream references. The integration only reads available updates; refreshing the package index with `POST /nodes/{node}/apt/update` still requires `Sys.Modify`.
 
 ## Create Home Assistant Group
 
