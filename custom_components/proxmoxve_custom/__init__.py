@@ -973,6 +973,16 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
                 listing,
             ):
                 return
+            elif (
+                coordinator_guest := coordinators.get(f"{api_category}_{resource_id}")
+            ) is not None and coordinator_guest.data is not None:
+                device_info(
+                    hass=hass,
+                    config_entry=config_entry,
+                    api_category=api_category,
+                    resource_id=resource_id,
+                    create=True,
+                )
 
             for add_entities in config_entry.runtime_data[RESOURCE_CALLBACKS]:
                 await add_entities(api_category, resource_id)
@@ -1037,6 +1047,21 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             node=node,
             create=True,
         )
+
+    for api_category, resource_ids in (
+        (ProxmoxType.QEMU, tracked[CONF_QEMU]),
+        (ProxmoxType.LXC, tracked[CONF_LXC]),
+    ):
+        for resource_id in resource_ids:
+            coordinator_guest = coordinators.get(f"{api_category}_{resource_id}")
+            if coordinator_guest is not None and coordinator_guest.data is not None:
+                device_info(
+                    hass=hass,
+                    config_entry=config_entry,
+                    api_category=api_category,
+                    resource_id=resource_id,
+                    create=True,
+                )
 
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
