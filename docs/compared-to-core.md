@@ -48,8 +48,8 @@ Legend: ✅ available · ➖ not available · text where it differs.
 | Swap, IO delay, load average, version | ➖ | ✅ |
 | Last backup, backup status, backup duration | ✅ | ✅ |
 | Backup running (for automations that wait) | ➖ | ✅ |
-| Package updates as an `update` entity | ✅ (needs `Sys.Modify`) | ✅ (needs `Sys.Modify`) |
-| Pending package count as a sensor | ➖ | ✅ (needs `Sys.Modify`) |
+| Package updates as an `update` entity | ✅ (needs `Sys.Modify`) | ✅ (`Sys.Audit` or `Sys.Modify`) |
+| Pending package count as a sensor | ➖ | ✅ (`Sys.Audit` or `Sys.Modify`) |
 | Failed tasks of the last 24 h | ➖ | ✅ |
 | Replication, subscription, certificate expiry | ➖ | ✅ |
 | Hardware temperatures, fans, voltages, power | ➖ | ✅ via [PVE-mods](hardware-sensors.md) |
