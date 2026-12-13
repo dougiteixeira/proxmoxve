@@ -32,7 +32,7 @@ Many entities are created **disabled by default** — the buttons that change th
 - [Blueprints](blueprints/readme.md) — a scheduled backup as a ready-made automation
 - [Contributing](CONTRIBUTING.md)
 
-## Updating the domain from `proxmoxve` to `proxmoxve_custom`
+## Updating the domain from proxmoxve to proxmoxve_custom
 
 >[!TIP]
 > The migration steps below apply only if you already have the integration configured with a version earlier than 6.0.0 and wish to retain your existing configuration, including entity names, IDs, and customizations.
@@ -44,8 +44,9 @@ Version [6.0.0b0](https://github.com/dougiteixeira/proxmoxve/releases/tag/6.0.0b
 
 Please follow the instructions provided in the [6.0.0b0 release notes](https://github.com/dougiteixeira/proxmoxve/releases/tag/6.0.0b0) to perform the update. This update must be carried out manually due to Marketplace restrictions.
 
-## Install
+## Install and configuration
 
+<!-- ha-marketplace:exclude-start -->
 ### Installation via the Marketplace
 
 HACS is built into Home Assistant as the Marketplace. Use this button to find `Proxmox VE Custom`, or search for it manually in [Settings > Marketplace](https://my.home-assistant.io/redirect/marketplace_browse/?search=proxmoxve_custom&type=integration), then install it.
@@ -66,26 +67,32 @@ An installation from HACS moves to the Marketplace by itself when Home Assistant
 
 * Copy the `proxmoxve_custom` folder from the repository to the [`custom_components` folder](https://developers.home-assistant.io/docs/creating_integration_file_structure/#where-home-assistant-looks-for-integrations) in your config directory. For an existing installation, see [Updating the domain](#updating-the-domain-from-proxmoxve-to-proxmoxve_custom).
 * Restart the Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
-Adding Proxmox VE to your Home Assistant instance can be done via the UI using this button:
+<!-- ha-marketplace:exclude-start -->
+Adding Proxmox VE Custom to your Home Assistant instance can be done via the UI using this button:
 
 [![image](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start?domain=proxmoxve_custom)
 
-**Host** is the node's name or address only, such as `pve.example.com` or `192.0.2.10` — no `https://`, no path; the form refuses a URL. **Port** is 8006, or the proxy's port (usually 443) behind a reverse proxy ([troubleshooting](docs/troubleshooting.md#failed-to-connect-or-unknown-error-during-setup)).
+If the button doesn't work, add it by hand: Settings → Devices & Services → Add integration → search for `Proxmox VE Custom` and follow the on-screen instructions.
+<!-- ha-marketplace:exclude-end -->
 
-**Tip:** It is recommended to use token-based authentication for greater integration stability.
+>[!NOTE]
+> **Host** is the node's name or address only, such as `pve.example.com` or `192.0.2.10` — no `https://`, no path; the form refuses a URL. **Port** is 8006, or the proxy's port (usually 443) behind a reverse proxy ([troubleshooting](docs/troubleshooting.md#failed-to-connect-or-unknown-error-during-setup)).
 
-In your Home Assistant configuration, enter the token's **name** — the part after the `!` in what Proxmox shows as `Token ID`, e.g. `homeassistant` from `homeassistant@pve!homeassistant` — in the `Token name` field, and the secret token value in the password field. Pasting the full `user@realm!name` works too; the user and realm are taken from their own fields.
+>[!TIP]
+> It is recommended to use token-based authentication for greater integration stability.
+> In your Home Assistant configuration, enter the token's **name** — the part after the `!` in what Proxmox shows as `Token ID`, e.g. `homeassistant` from `homeassistant@pve!homeassistant` — in the `Token name` field, and the secret token value in the password field. > Pasting the full `user@realm!name` works too; the user and realm are taken from their own fields.
 
-**Note:** To use user-based authentication only, you must leave the `Token name` field empty in the configuration flow.
+>[!NOTE]
+> To use user-based authentication only, you must leave the `Token name` field empty in the configuration flow.
 
-**Important:** It is important to correctly define the user's realm. The field offers `pam` (Linux users) and `pve` (users created in Proxmox) as a pick-list; for an LDAP, Active Directory or OpenID realm, type its name into the same field.
+>[!IMPORTANT]
+> It is important to correctly define the user's realm. The field offers `pam` (Linux users) and `pve` (users created in Proxmox) as a pick-list; for an LDAP, Active Directory or OpenID realm, type its name into the same field.
 
 You can check this in Proxmox under Datacenter > Permissions > Users > Realm column
-
-If the button doesn't work, add it by hand: Settings → Devices & Services → Add integration → search for `Proxmox VE` and follow the on-screen instructions.
 
 ### Options
 
