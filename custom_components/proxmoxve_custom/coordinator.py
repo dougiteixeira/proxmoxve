@@ -2372,7 +2372,7 @@ async def poll_guest_mac_addresses(
     kind: ProxmoxType,
     node_name: str,
 ) -> tuple[str, ...] | None:
-    """Read a guest's configured MAC addresses from its Proxmox config."""
+    """Read a guest's active MAC addresses from its Proxmox config."""
     try:
         config = await coordinator.hass.async_add_executor_job(
             partial(
@@ -2380,7 +2380,7 @@ async def poll_guest_mac_addresses(
                 coordinator.hass,
                 coordinator.config_entry,
                 coordinator.proxmox,
-                f"nodes/{node_name!s}/{kind}/{coordinator.resource_id}/config",
+                f"nodes/{node_name!s}/{kind}/{coordinator.resource_id}/config?current=1",
                 kind,
                 coordinator.resource_id,
                 issue_crete_permissions=False,
@@ -3457,6 +3457,9 @@ class ProxmoxTaskCoordinator(ProxmoxCoordinator):
         )
 
 
+MAC_CONFLICT_WARNINGS = "mac_conflict_warnings"
+
+
 def usable_mac_connections(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -3479,6 +3482,13 @@ def usable_mac_connections(
     """
     dev_reg = dr.async_get(hass)
     ours = (DOMAIN, identifier)
+    entry_warnings: dict[str, set[tuple[str, str]]] = (
+        hass.data.setdefault(DOMAIN, {})
+        .setdefault(MAC_CONFLICT_WARNINGS, {})
+        .setdefault(config_entry.entry_id, {})
+    )
+    previous_conflicts = entry_warnings.get(identifier, set())
+    current_conflicts: set[tuple[str, str]] = set()
     free: set[tuple[str, str]] = set()
     for mac in macs:
         connection = (dr.CONNECTION_NETWORK_MAC, mac)
@@ -3489,15 +3499,22 @@ def usable_mac_connections(
             connection, config_entry.entry_id
         )
         if holder is not None and ours not in holder.identifiers:
-            LOGGER.warning(
-                "The address %s is reported by more than one device and already "
-                "belongs to %s; leaving it off %s",
-                mac,
-                holder.name or holder.id,
-                identifier,
-            )
+            conflict = (mac, holder.id)
+            current_conflicts.add(conflict)
+            if conflict not in previous_conflicts:
+                LOGGER.warning(
+                    "The address %s is reported by more than one device and already "
+                    "belongs to %s; leaving it off %s",
+                    mac,
+                    holder.name or holder.id,
+                    identifier,
+                )
             continue
         free.add(connection)
+    if current_conflicts:
+        entry_warnings[identifier] = current_conflicts
+    else:
+        entry_warnings.pop(identifier, None)
     return free
 
 

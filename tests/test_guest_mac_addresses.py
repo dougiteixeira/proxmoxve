@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Tests for linking QEMU and LXC devices by their configured MAC addresses."""
 
+import logging
+
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -83,12 +86,12 @@ async def test_retry_after_failed_config_read_updates_guest_device_connections(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test a successful `/config` retry adds MAC connections to existing devices."""
-    original_qemu_cfg = fake_api.routes[f"nodes/{NODE}/qemu/101/config"]
-    original_lxc_cfg = fake_api.routes[f"nodes/{NODE}/lxc/100/config"]
-    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = ResourceException(
+    original_qemu_cfg = fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"]
+    original_lxc_cfg = fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"]
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = ResourceException(
         500, "Internal Server Error", "Temporary failure"
     )
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = ResourceException(
         500, "Internal Server Error", "Temporary failure"
     )
 
@@ -108,8 +111,8 @@ async def test_retry_after_failed_config_read_updates_guest_device_connections(
     assert ct.connections == set()
 
     # Recover `/config` and refresh both coordinators.
-    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = original_qemu_cfg
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = original_lxc_cfg
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = original_qemu_cfg
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = original_lxc_cfg
     await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
     await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
     await hass.async_block_till_done()
@@ -135,10 +138,10 @@ async def test_guest_mac_changes_replace_stale_connections_on_refresh_and_reload
     entry_id = current_entry.entry_id
 
     # Change VM's MAC and remove container's NIC.
-    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = {
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = {
         "net0": "virtio=02:00:0A:01:02:13,bridge=vmbr0",
     }
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = {
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = {
         "rootfs": "local-lvm:vm-100-disk-0,size=8G",
     }
     await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
@@ -157,7 +160,7 @@ async def test_guest_mac_changes_replace_stale_connections_on_refresh_and_reload
     assert ct.connections == set()
 
     # Change VM's MAC again and reload the config entry; old MAC must not remain.
-    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = {
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = {
         "net0": "virtio=02:00:0A:01:02:23,bridge=vmbr0",
     }
     await hass.config_entries.async_reload(entry_id)
@@ -178,10 +181,10 @@ async def test_temporary_config_read_failure_preserves_existing_mac_connections(
     dev_reg = dr.async_get(hass)
     entry_id = current_entry.entry_id
 
-    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = ResourceException(
         500, "Internal Server Error", "Temporary failure"
     )
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = ResourceException(
         500, "Internal Server Error", "Temporary failure"
     )
     await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
@@ -210,7 +213,7 @@ async def test_retry_with_duplicate_mac_respects_sibling_collision_filtering(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test a recovered guest config does not steal a MAC held by a sibling device."""
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = ResourceException(
         500, "Internal Server Error", "Temporary failure"
     )
 
@@ -219,7 +222,7 @@ async def test_retry_with_duplicate_mac_respects_sibling_collision_filtering(
     entry_id = current_entry.entry_id
 
     # LXC recovers with the same MAC already claimed by QEMU 101.
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = {
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = {
         "net0": "name=eth0,bridge=vmbr0,hwaddr=02:00:0A:01:02:03,type=veth",
     }
     await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
@@ -293,7 +296,7 @@ async def test_duplicate_guest_mac_does_not_fail_setup(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test two guests with the same MAC stay separate and do not break setup."""
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = {
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = {
         "net0": "name=eth0,bridge=vmbr0,hwaddr=02:00:0A:01:02:03,type=veth",
     }
 
@@ -323,7 +326,7 @@ async def test_failed_guest_config_read_leaves_device_without_mac(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test a failing `/config` call does not break guest setup."""
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = ResourceException(
         403, "Forbidden", "Permission check failed"
     )
 
@@ -336,3 +339,95 @@ async def test_failed_guest_config_read_leaves_device_without_mac(
     )
     assert ct is not None
     assert ct.connections == set()
+
+
+async def test_pending_guest_mac_change_is_ignored_until_applied(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test pending MAC changes on `/config` do not overwrite the active MAC."""
+    # Unparameterized `/config` returns pending changes; `current=1` returns active.
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config"] = {
+        "net0": "virtio=02:00:0A:01:02:99,bridge=vmbr0",
+    }
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = {
+        "net0": "virtio=02:00:0A:01:02:03,bridge=vmbr0",
+    }
+
+    await _setup(hass, current_entry)
+    dev_reg = dr.async_get(hass)
+    entry_id = current_entry.entry_id
+
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    assert vm is not None
+    assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:03")}
+
+    # Refresh while the change is still pending: active MAC stays in place.
+    await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
+    await hass.async_block_till_done()
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    assert vm is not None
+    assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:03")}
+    assert f"nodes/{NODE}/qemu/101/config" not in fake_api.paths()
+    assert f"nodes/{NODE}/qemu/101/config?current=1" in fake_api.paths()
+
+    # Once applied, `current=1` reports the new MAC and the device updates.
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = {
+        "net0": "virtio=02:00:0A:01:02:99,bridge=vmbr0",
+    }
+    await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
+    await hass.async_block_till_done()
+    vm = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"{entry_id}_QEMU_101"), entry_id
+    )
+    assert vm is not None
+    assert vm.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:0a:01:02:99")}
+
+
+async def test_duplicate_guest_mac_warning_is_logged_once_per_conflict(
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test repeated refreshes do not spam warnings for an unresolved MAC conflict."""
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = {
+        "net0": "name=eth0,bridge=vmbr0,hwaddr=02:00:0A:01:02:03,type=veth",
+    }
+
+    with caplog.at_level(logging.WARNING):
+        await _setup(hass, current_entry)
+
+        def _conflict_warnings() -> list[logging.LogRecord]:
+            return [
+                record
+                for record in caplog.records
+                if record.levelno == logging.WARNING
+                and "02:00:0a:01:02:03" in record.getMessage()
+            ]
+
+        assert len(_conflict_warnings()) == 1
+
+        # Three subsequent refreshes while the conflict persists must not log again.
+        for _ in range(3):
+            await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
+            await hass.async_block_till_done()
+        assert len(_conflict_warnings()) == 1
+
+        # Resolving the conflict clears the suppression so a future recurrence logs.
+        fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = {
+            "net0": "name=eth0,bridge=vmbr0,hwaddr=02:00:0A:01:02:04,type=veth",
+        }
+        await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
+        await hass.async_block_till_done()
+        assert len(_conflict_warnings()) == 1
+
+        fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = {
+            "net0": "name=eth0,bridge=vmbr0,hwaddr=02:00:0A:01:02:03,type=veth",
+        }
+        await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
+        await hass.async_block_till_done()
+        assert len(_conflict_warnings()) == 2
