@@ -474,6 +474,12 @@ def default_routes() -> dict[str, Any]:
                 },
             ]
         },
+        f"nodes/{NODE}/qemu/101/config?current=1": {
+            "net0": "virtio=02:00:0A:01:02:03,bridge=vmbr0",
+        },
+        f"nodes/{NODE}/lxc/100/config?current=1": {
+            "net0": "name=eth0,bridge=vmbr0,hwaddr=02:00:0A:01:02:04,ip=dhcp,type=veth",
+        },
         f"nodes/{NODE}/lxc/100/interfaces": [
             {
                 "name": "lo",
@@ -498,6 +504,7 @@ def add_guest(routes: dict[str, Any], kind: str, vmid: int, name: str) -> None:
     routes[f"nodes/{NODE}/{kind}"].append(resource)
     status = qemu_status if kind == "qemu" else lxc_status
     routes[f"nodes/{NODE}/{kind}/{vmid}/status/current"] = status(vmid, name)
+    routes[f"nodes/{NODE}/{kind}/{vmid}/config?current=1"] = {}
     if kind == "qemu":
         routes[f"nodes/{NODE}/qemu/{vmid}/agent/get-fsinfo"] = ResourceException(
             500, "Internal Server Error", "QEMU guest agent is not running"

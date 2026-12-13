@@ -74,6 +74,7 @@ from .const import (
 )
 from .coordinator import (
     GUEST_AGENT_PRIVILEGES,
+    MAC_CONFLICT_WARNINGS,
     RESOURCES_CACHE,
     ProxmoxBackupCoordinator,
     ProxmoxBackupInfoCoordinator,
@@ -96,6 +97,7 @@ from .coordinator import (
     forget_untracked_guest_agents,
     read_node_list,
     shared_resources,
+    usable_mac_connections,
 )
 from .discovery import (
     discovered_resources,
@@ -128,8 +130,6 @@ from .storage import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Event, HomeAssistant
     from proxmoxer import ProxmoxAPI
@@ -973,6 +973,16 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
                 listing,
             ):
                 return
+            elif (
+                coordinator_guest := coordinators.get(f"{api_category}_{resource_id}")
+            ) is not None and coordinator_guest.data is not None:
+                device_info(
+                    hass=hass,
+                    config_entry=config_entry,
+                    api_category=api_category,
+                    resource_id=resource_id,
+                    create=True,
+                )
 
             for add_entities in config_entry.runtime_data[RESOURCE_CALLBACKS]:
                 await add_entities(api_category, resource_id)
@@ -1038,6 +1048,21 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             create=True,
         )
 
+    for api_category, resource_ids in (
+        (ProxmoxType.QEMU, tracked[CONF_QEMU]),
+        (ProxmoxType.LXC, tracked[CONF_LXC]),
+    ):
+        for resource_id in resource_ids:
+            coordinator_guest = coordinators.get(f"{api_category}_{resource_id}")
+            if coordinator_guest is not None and coordinator_guest.data is not None:
+                device_info(
+                    hass=hass,
+                    config_entry=config_entry,
+                    api_category=api_category,
+                    resource_id=resource_id,
+                    create=True,
+                )
+
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
     return True
@@ -1050,6 +1075,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     for feature in GUEST_AGENT_PRIVILEGES:
         ir.async_delete_issue(hass, DOMAIN, f"{entry.entry_id}_guest_agent_{feature}")
     forget_entry(hass, entry.entry_id)
+    hass.data.get(DOMAIN, {}).get(MAC_CONFLICT_WARNINGS, {}).pop(entry.entry_id, None)
     hass.data.get(DOMAIN, {}).get(RESOURCES_CACHE, {}).pop(entry.entry_id, None)
     return unload_ok
 
@@ -1060,51 +1086,6 @@ async def async_remove_config_entry_device(
     """Remove a config entry from a device."""
     # Home Assistant calls this to authorize manual removal, then removes the device.
     return True
-
-
-def usable_mac_connections(
-    hass: HomeAssistant,
-    config_entry: ConfigEntry,
-    macs: Iterable[str],
-    identifier: str,
-) -> set[tuple[str, str]]:
-    """
-    Return the addresses this device may claim as its own.
-
-    Home Assistant gives a connection to one device per config entry, and
-    two nodes can report the same address: the listing names a port after
-    its permanent address, and a board that keeps that address in shared
-    flash hands out the same one twice. The node then overrides it in its
-    own configuration, while the listing still shows the original.
-
-    Claiming an address a sibling already has is refused, and the refusal
-    used to fail the whole entry at setup - reported upstream in #700 by
-    someone whose two nodes share an onboard Intel controller. The node
-    keeps everything else and simply goes without that connection.
-    """
-    dev_reg = dr.async_get(hass)
-    ours = (DOMAIN, identifier)
-    free: set[tuple[str, str]] = set()
-    for mac in macs:
-        connection = (dr.CONNECTION_NETWORK_MAC, mac)
-        # Scoped to this entry: a connection is unique within one, and
-        # another integration holding the same address is none of our
-        # business.
-        holder = dev_reg.async_get_device_by_connection(
-            connection, config_entry.entry_id
-        )
-        if holder is not None and ours not in holder.identifiers:
-            LOGGER.warning(
-                "The address %s is reported by more than one node and already "
-                "belongs to %s; leaving it off %s. Proxmox names a port after "
-                "its permanent address, which two boards can share",
-                mac,
-                holder.name or holder.id,
-                identifier,
-            )
-            continue
-        free.add(connection)
-    return free
 
 
 def device_info(
@@ -1142,6 +1123,10 @@ def device_info(
 
         name = f"{api_category.upper()} {vm_name} ({resource_id})"
         identifier = f"{config_entry.entry_id}_{api_category.upper()}_{resource_id}"
+        if coordinator_data is not None:
+            connections = usable_mac_connections(
+                hass, config_entry, coordinator_data.mac_addresses, identifier
+            )
         url = f"https://{host}:{port}/#v1:0:={api_category}/{resource_id}"
         via_device = (
             DOMAIN,
