@@ -13,6 +13,7 @@ import copy
 import threading
 from typing import Any
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
@@ -151,23 +152,55 @@ async def test_buttons_follow_the_permissions(
     assert registry.async_get_entity_id("button", DOMAIN, f"{entry_id}_pve_startall")
 
 
-async def test_no_sys_modify_means_no_update_entity_and_no_repair(
+@pytest.mark.parametrize("privilege", ["Sys.Audit", "Sys.Modify"])
+@pytest.mark.parametrize("acl_path", ["/", f"/nodes/{NODE}"])
+async def test_either_node_privilege_allows_package_update_monitoring(
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    privilege: str,
+    acl_path: str,
+) -> None:
+    """Test either node privilege permits reading updates, including read-only access."""
+    fake_api.routes["access/permissions"] = {
+        "/": {"VM.Audit": 1, "Datastore.Audit": 1},
+    }
+    fake_api.routes["access/permissions"].setdefault(acl_path, {})[privilege] = 1
+
+    await _setup(hass, current_entry)
+
+    coordinator = current_entry.runtime_data[COORDINATORS][
+        f"{ProxmoxType.Update}_{NODE}"
+    ]
+    assert coordinator.last_update_success
+    assert coordinator.data.total == 2
+    assert f"nodes/{NODE}/apt/update" in fake_api.paths()
+    assert (
+        _state(
+            hass, current_entry, f"{current_entry.entry_id}_pve_node_update", "update"
+        ).state
+        == STATE_ON
+    )
+    assert (
+        _state(
+            hass, current_entry, f"{current_entry.entry_id}_pve_total", "sensor"
+        ).state
+        == "2"
+    )
+    assert not ir.async_get(hass).async_get_issue(
+        DOMAIN, f"{current_entry.entry_id}_forbidden"
+    )
+
+
+async def test_no_update_read_privilege_means_no_update_entity_and_no_repair(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
-    """
-    Test a read-only token gets no package-update entity, and no repair.
-
-    Reading `apt/update` needs Sys.Modify, a management privilege a
-    read-only setup deliberately does not hold. The coordinator used to be
-    created anyway, get a 403, and raise a repair demanding the permission;
-    the update entity was skipped but the count sensor still appeared with
-    nothing in it.
-    """
+    """Test missing both node privileges skips package updates without a repair."""
     fake_api.routes["access/permissions"] = {
-        "/": {"Sys.Audit": 1, "VM.Audit": 1, "Datastore.Audit": 1},
+        "/": {"VM.Audit": 1, "Datastore.Audit": 1},
     }
     fake_api.routes[f"nodes/{NODE}/apt/update"] = ResourceException(
-        403, "Permission check failed", "(/nodes/pve, [Sys.Modify])"
+        403, "Permission check failed", "(/nodes/pve, [Sys.Audit, Sys.Modify])"
     )
 
     await _setup(hass, current_entry)
@@ -179,6 +212,8 @@ async def test_no_sys_modify_means_no_update_entity_and_no_repair(
     assert not registry.async_get_entity_id(
         "update", DOMAIN, f"{entry_id}_pve_node_update"
     )
+    assert not registry.async_get_entity_id("sensor", DOMAIN, f"{entry_id}_pve_total")
+    assert f"nodes/{NODE}/apt/update" not in fake_api.paths()
     assert not ir.async_get(hass).async_get_issue(DOMAIN, f"{entry_id}_forbidden")
 
 

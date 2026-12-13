@@ -3788,7 +3788,10 @@ def poll_api(  # noqa: PLR0917
                     "['Datastore.Audit'],'any',1]"
                 )
             case ProxmoxType.Update:
-                return f"['perm','/nodes/{node_of_path(resource_id)}',['Sys.Modify']]"
+                return (
+                    f"['perm','/nodes/{node_of_path(resource_id)}',"
+                    "['Sys.Audit','Sys.Modify'],'any',1]"
+                )
             case ProxmoxType.Proxmox:
                 return "['perm','/',['Sys.Audit']]"
             case ProxmoxType.Resources:

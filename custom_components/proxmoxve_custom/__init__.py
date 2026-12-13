@@ -263,16 +263,12 @@ async def _async_setup_node(  # noqa: PLR0917
     await coordinator_node.async_refresh()
     coordinators[f"{ProxmoxType.Node}_{node}"] = coordinator_node
 
-    # Reading `apt/update` needs Sys.Modify on the node - a management
-    # privilege a read-only setup deliberately does not hold. Where the
-    # credentials' privileges are known and lack it, or the option says no,
-    # there is no update coordinator at all: no entity that can never know
-    # anything, and no repair demanding a permission the person chose not
-    # to give.
     if not config_entry.options.get(CONF_UPDATES_ENABLE, True):
         LOGGER.debug("Node %s: package updates switched off in the options", node)
-    elif permissions is None or is_granted(
-        permissions, f"/nodes/{node}", ProxmoxPrivilege.SYS_MODIFY
+    elif (
+        permissions is None
+        or is_granted(permissions, f"/nodes/{node}", ProxmoxPrivilege.SYS_AUDIT)
+        or is_granted(permissions, f"/nodes/{node}", ProxmoxPrivilege.SYS_MODIFY)
     ):
         coordinator_updates = ProxmoxUpdateCoordinator(
             hass=hass,
@@ -285,7 +281,8 @@ async def _async_setup_node(  # noqa: PLR0917
         coordinators[f"{ProxmoxType.Update}_{node}"] = coordinator_updates
     else:
         LOGGER.debug(
-            "Node %s: credentials lack Sys.Modify, skipping package updates", node
+            "Node %s: credentials lack Sys.Audit or Sys.Modify, skipping package updates",
+            node,
         )
 
     coordinator_certificate = ProxmoxCertificateCoordinator(

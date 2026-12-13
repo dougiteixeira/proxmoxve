@@ -281,7 +281,7 @@ async def test_without_a_stored_client_the_failure_stands(hass: HomeAssistant) -
             "nodes/pve/apt/update",
             ProxmoxType.Update,
             "Update pve",
-            "['perm','/nodes/pve',['Sys.Modify']]",
+            "['perm','/nodes/pve',['Sys.Audit','Sys.Modify'],'any',1]",
         ),
         (
             "nodes/pve/qemu/101/status/current",
