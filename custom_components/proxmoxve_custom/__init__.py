@@ -1095,9 +1095,8 @@ def usable_mac_connections(
         )
         if holder is not None and ours not in holder.identifiers:
             LOGGER.warning(
-                "The address %s is reported by more than one node and already "
-                "belongs to %s; leaving it off %s. Proxmox names a port after "
-                "its permanent address, which two boards can share",
+                "The address %s is reported by more than one device and already "
+                "belongs to %s; leaving it off %s",
                 mac,
                 holder.name or holder.id,
                 identifier,
@@ -1142,6 +1141,10 @@ def device_info(
 
         name = f"{api_category.upper()} {vm_name} ({resource_id})"
         identifier = f"{config_entry.entry_id}_{api_category.upper()}_{resource_id}"
+        if coordinator_data is not None:
+            connections = usable_mac_connections(
+                hass, config_entry, coordinator_data.mac_addresses, identifier
+            )
         url = f"https://{host}:{port}/#v1:0:={api_category}/{resource_id}"
         via_device = (
             DOMAIN,

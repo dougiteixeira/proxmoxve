@@ -1888,6 +1888,50 @@ class ProxmoxCertificateCoordinator(ProxmoxCoordinator):
 # `enx<12 hex digits>`, and Proxmox lists that name among an interface's
 # `altnames`. It is the only place `nodes/{node}/network` carries a MAC.
 MAC_ALTNAME = re.compile(r"^enx([0-9a-f]{12})$")
+GUEST_NET_KEY = re.compile(r"^net(\d+)$")
+GUEST_MAC_VALUE = re.compile(r"^[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}$")
+_IGNORED_MACS: Final = frozenset({"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"})
+
+
+def parse_guest_mac_addresses(config: Any) -> tuple[str, ...]:
+    """
+    Return the hardware addresses configured on a guest's network interfaces.
+
+    In `nodes/{node}/{qemu|lxc}/{vmid}/config`, network interfaces are stored
+    under `net0`, `net1`, ... as comma-separated `key=value` pairs: LXC uses
+    `hwaddr=<MAC>`, while QEMU uses `<model>=<MAC>` (e.g. `virtio=<MAC>`) or
+    `macaddr=<MAC>`. Reading them from the guest config works for running and
+    stopped guests alike, without requiring the QEMU guest agent or picking up
+    in-guest virtual interfaces (such as `lo`, `docker0`, or `veth*`).
+    """
+    if not isinstance(config, dict):
+        return ()
+    net_entries = sorted(
+        (
+            (int(match.group(1)), value)
+            for key, value in config.items()
+            if isinstance(key, str)
+            and isinstance(value, str)
+            and (match := GUEST_NET_KEY.match(key))
+        ),
+        key=lambda item: item[0],
+    )
+    found: list[str] = []
+    for _, raw in net_entries:
+        for part in raw.split(","):
+            _, sep, val = part.partition("=")
+            if not sep:
+                continue
+            val = val.strip()
+            if not GUEST_MAC_VALUE.match(val):
+                continue
+            mac = val.lower()
+            # Reject all-zero, broadcast, and multicast addresses.
+            if mac in _IGNORED_MACS or (int(mac[:2], 16) & 1):
+                continue
+            if mac not in found:
+                found.append(mac)
+    return tuple(found)
 
 
 def parse_mac_addresses(interfaces: Any) -> tuple[str, ...]:
@@ -2323,6 +2367,32 @@ async def poll_snapshots(
     return parse_snapshots(entries)
 
 
+async def poll_guest_mac_addresses(
+    coordinator: ProxmoxCoordinator,
+    kind: ProxmoxType,
+    node_name: str,
+) -> tuple[str, ...] | None:
+    """Read a guest's configured MAC addresses from its Proxmox config."""
+    try:
+        config = await coordinator.hass.async_add_executor_job(
+            partial(
+                poll_api,
+                coordinator.hass,
+                coordinator.config_entry,
+                coordinator.proxmox,
+                f"nodes/{node_name!s}/{kind}/{coordinator.resource_id}/config",
+                kind,
+                coordinator.resource_id,
+                issue_crete_permissions=False,
+            )
+        )
+    except UpdateFailed:
+        return None
+    if config is None:
+        return None
+    return parse_guest_mac_addresses(config)
+
+
 class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
     """Proxmox VE QEMU data update coordinator."""
 
@@ -2349,6 +2419,9 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
         self.proxmox = proxmox
         self.node_name: str
         self.resource_id = qemu_id
+        # Read once from `nodes/{node}/qemu/{vmid}/config`: None until the
+        # config has answered, then a tuple (possibly empty).
+        self._mac_addresses: tuple[str, ...] | None = None
 
     async def _poll_guest_agent(self, api_path: str, feature: str) -> Any:
         """
@@ -2533,6 +2606,11 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
                     addresses = parse_guest_addresses(ProxmoxType.QEMU, interfaces)
 
         snapshots = await poll_snapshots(self, ProxmoxType.QEMU, node_name)
+        if self._mac_addresses is None:
+            self._mac_addresses = await poll_guest_mac_addresses(
+                self, ProxmoxType.QEMU, node_name
+            )
+        mac_addresses = self._mac_addresses or ()
 
         update_guest_device(self, ProxmoxType.QEMU, node_name, api_status.get("name"))
 
@@ -2568,6 +2646,7 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
             **snapshots,
             agent_running=agent_running,
             **addresses,
+            mac_addresses=mac_addresses,
             **parse_pressure(api_status),
             memory_of_host=_try_parse_float(api_status.get("memhost")) or UNDEFINED,
             memory_total=memory_total,
@@ -2619,6 +2698,9 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
         self.proxmox = proxmox
         self.node_name: str
         self.resource_id = container_id
+        # Read once from `nodes/{node}/lxc/{vmid}/config`: None until the
+        # config has answered, then a tuple (possibly empty).
+        self._mac_addresses: tuple[str, ...] | None = None
 
     async def _async_update_data(self) -> ProxmoxLXCData:
         """Update data  for Proxmox LXC."""
@@ -2658,6 +2740,11 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
             raise UpdateFailed(msg)
 
         snapshots = await poll_snapshots(self, ProxmoxType.LXC, node_name)
+        if self._mac_addresses is None:
+            self._mac_addresses = await poll_guest_mac_addresses(
+                self, ProxmoxType.LXC, node_name
+            )
+        mac_addresses = self._mac_addresses or ()
         addresses = parse_guest_addresses(ProxmoxType.LXC, None)
         if api_status.get("status") == "running":
             try:
@@ -2694,6 +2781,7 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
             ),
             **snapshots,
             **addresses,
+            mac_addresses=mac_addresses,
             memory_total=api_status.get("maxmem", UNDEFINED),
             memory_used=api_status.get("mem", UNDEFINED),
             memory_free=(
