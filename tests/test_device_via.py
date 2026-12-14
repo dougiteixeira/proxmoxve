@@ -42,8 +42,8 @@ async def test_links_to_a_node_that_has_a_device(
         resource_id="tank",
     )
 
-    assert info["via_device_id"] == node.id
-    assert "via_device" not in info
+    assert info.via_device_id == node.id
+    assert info.via_device is None
 
 
 async def test_link_is_dropped_for_a_node_without_a_device(
