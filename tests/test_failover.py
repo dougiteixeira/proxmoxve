@@ -10,7 +10,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from proxmoxer import AuthenticationError
 from proxmoxer.core import ResourceException
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from requests.exceptions import ConnectionError as RequestsConnectionError
 
 from custom_components.proxmoxve_custom.api import ProxmoxClient
