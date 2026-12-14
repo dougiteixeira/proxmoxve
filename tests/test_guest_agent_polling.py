@@ -9,7 +9,7 @@ only fills the Proxmox access log with failed requests.
 """
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom.const import COORDINATORS
 

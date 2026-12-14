@@ -5,7 +5,8 @@
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.helpers.typing import UNDEFINED
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom import DOMAIN, device_info
 from custom_components.proxmoxve_custom.const import COORDINATORS, ProxmoxType
@@ -42,8 +43,12 @@ async def test_links_to_a_node_that_has_a_device(
         resource_id="tank",
     )
 
-    assert info["via_device_id"] == node.id
-    assert "via_device" not in info
+    assert (
+        info["via_device_id"] if isinstance(info, dict) else info.via_device_id
+    ) == node.id
+    assert (info.get("via_device") if isinstance(info, dict) else info.via_device) is (
+        None if isinstance(info, dict) else UNDEFINED
+    )
 
 
 async def test_link_is_dropped_for_a_node_without_a_device(
@@ -67,7 +72,9 @@ async def test_link_is_dropped_for_a_node_without_a_device(
         resource_id="tank",
     )
 
-    assert info["via_device_id"] is None
+    assert (
+        info["via_device_id"] if isinstance(info, dict) else info.via_device_id
+    ) is None
 
 
 async def test_a_refresh_does_not_invent_a_guest_device(
