@@ -13,6 +13,8 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.const import EntityCategory
+from homeassistant.core import callback
+from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 
 from . import COORDINATORS, device_info
 from .const import (
@@ -620,7 +622,12 @@ def create_binary_sensor(
     description,
 ) -> ProxmoxBinarySensorEntity:
     """Create a binary sensor based on the given data."""
-    return ProxmoxBinarySensorEntity(
+    sensor_class = (
+        ProxmoxDiskHealthBinarySensor
+        if description in PROXMOX_BINARYSENSOR_DISKS
+        else ProxmoxBinarySensorEntity
+    )
+    return sensor_class(
         coordinator=coordinator,
         unique_id=f"{config_entry.entry_id}_{resource_id}_{description.key}",
         description=description,
@@ -677,6 +684,58 @@ class ProxmoxBinarySensorEntity(ProxmoxEntity, BinarySensorEntity):
             attr: getattr(data, attr, False)
             for attr in self.entity_description.extra_attrs
         }
+
+
+class ProxmoxDiskHealthBinarySensor(ProxmoxBinarySensorEntity, RestoreEntity):
+    """Flag UNKNOWN only if this disk previously reported health."""
+
+    _reported_health = False
+
+    @property
+    def _health(self) -> str | None:
+        """Return the raw disk health, excluding missing values."""
+        data = self.coordinator.data
+        if data is not None and isinstance(data.health, str):
+            return data.health
+        return None
+
+    async def async_added_to_hass(self) -> None:
+        """Remember reporting across reloads, even when the first poll is UNKNOWN."""
+        await super().async_added_to_hass()
+        previous = await self.async_get_last_extra_data()
+        if previous and previous.as_dict().get("reporting_disk") == self.unique_id:
+            self._reported_health = True
+        self._record_health()
+
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData | None:
+        """Bind the history to the disk in case its entity ID is reused."""
+        if self._reported_health:
+            return RestoredExtraData({"reporting_disk": self.unique_id})
+        return None
+
+    def _record_health(self) -> None:
+        """Both passing and failing results establish that health is available."""
+        if self.available and (health := self._health) and health.upper() != "UNKNOWN":
+            self._reported_health = True
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Record new health results before publishing the state."""
+        self._record_health()
+        super()._handle_coordinator_update()
+
+    @property
+    def is_on(self) -> bool:
+        """Keep a loss of reporting distinct from a disk that never reported."""
+        if (health := self._health) and health.upper() == "UNKNOWN":
+            return self._reported_health
+        return super().is_on
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        """Show what Proxmox reported even when the problem sensor is off."""
+        return {"health": self._health}
 
 
 class ProxmoxHAManagedBinarySensorEntity(ProxmoxEntity, BinarySensorEntity):
