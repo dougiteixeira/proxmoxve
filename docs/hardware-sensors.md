@@ -41,9 +41,17 @@ journalctl -u pveproxy --since today | grep -i pve-mod
 
 ## Physical disks and SMART
 
-The per-disk temperature, power-on hours, power cycles, wearout and health come from `nodes/{node}/disks/smart`. Proxmox hands that out in two shapes — smartctl's numbered attributes for SATA drives, and its text log for NVMe and SAS drives — and both are read, including the SAS labels (`Current Drive Temperature`, `Accumulated start-stop cycles`, `Accumulated power on time, hours:minutes`) an enterprise drive behind an expander uses. A value the drive does not have, such as a virtual NVMe reporting its temperature as `-`, is left out; it no longer takes the whole disk offline.
+The per-disk temperature, power-on hours, power cycles and other SMART attributes come from `nodes/{node}/disks/smart`. Proxmox hands that out in two shapes — smartctl's numbered attributes for SATA drives, and its text log for NVMe and SAS drives — and both are read, including the SAS labels (`Current Drive Temperature`, `Accumulated start-stop cycles`, `Accumulated power on time, hours:minutes`) an enterprise drive behind an expander uses. A value the drive does not have, such as a virtual NVMe reporting its temperature as `-`, is left out; it no longer takes the whole disk offline.
 
 Which disks a node has, and their health, comes from `nodes/{node}/disks/list`. That list is read once per node and poll and shared by the node's disks, so health and wearout follow the polling interval. The SMART log is one request per disk, and Proxmox runs smartctl for each: it is read at setup and then every five minutes, three drives of a node at a time. Temperature, power-on hours, power cycles and the other SMART values therefore change at most every five minutes, also when you refresh a disk by hand. If setup is slow on a node with many drives, time both on the node — `time pvesh get /nodes/<node>/disks/list` and `time pvesh get /nodes/<node>/disks/smart --disk /dev/sda` — or turn physical disks off under *Advanced configuration*.
+
+### Disk health
+
+Some RAID controllers expose logical disks that always report `UNKNOWN`. The **Health** problem sensor stays off in that case. Check its `health` attribute for the raw Proxmox result. An `UNKNOWN` reading gives no assurance about the physical drive.
+
+Once a disk reports a result such as `OK`, `PASSED` or `FAILED`, a later `UNKNOWN` turns the problem sensor on because health reporting has stopped. A failure also turns it on immediately. A new `OK` or `PASSED` clears the alert.
+
+Home Assistant remembers whether each disk has reported health across reloads and restarts using its restore state. Tracking starts when this version first observes the disk. If restore data is lost, tracking starts over.
 
 ## Supported Hardware
 
