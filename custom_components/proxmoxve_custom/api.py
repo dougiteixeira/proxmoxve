@@ -262,7 +262,14 @@ class ProxmoxClient:
         at once; the first one through switches and the rest see the changed
         generation and simply retry. A candidate has to answer `version` -
         the one call every credential may make - before it counts, since a
-        token client is built without touching the network.
+        token client is built without touching the network. One that answers
+        with an error is passed over like one that does not answer.
+
+        That goes for a refused login as well. A password of the `pam` realm
+        is set per node, so it can be wrong there and right on the host that
+        is down. And the form for new credentials logs in on the configured
+        host: asking while that one is away would end the retries over a
+        question that cannot be answered yet.
 
         The host is asked first whether it is really gone, because a
         failed read is no proof that it is: a path names a node, and the
@@ -296,8 +303,12 @@ class ProxmoxClient:
                 try:
                     proxmox = self._build(host)
                     proxmox.version.get()
-                except (AuthenticationError, RequestException) as error:
-                    LOGGER.debug("Fallback host %s did not answer: %s", host, error)
+                except (
+                    AuthenticationError,
+                    RequestException,
+                    ResourceException,
+                ) as error:
+                    LOGGER.debug("Fallback host %s cannot be used: %s", host, error)
                     continue
                 LOGGER.warning(
                     "Proxmox at %s stopped answering; using %s until it is back",

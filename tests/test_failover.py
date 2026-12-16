@@ -23,7 +23,7 @@ from custom_components.proxmoxve_custom.const import (
 )
 from custom_components.proxmoxve_custom.coordinator import shared_resources
 
-from .fake_api import NODE, FakeProxmox
+from .fake_api import NODE, Answers, FakeProxmox
 
 CONFIGURED = "192.168.10.101"
 LEARNED = ("192.0.2.10", "192.0.2.11")
@@ -348,6 +348,67 @@ async def test_a_refused_password_is_not_tried_on_the_other_nodes(
 
     assert current_entry.state is ConfigEntryState.SETUP_ERROR
     assert login.call_count == 1
+
+
+@pytest.mark.parametrize("token_name", ["", "homeassistant"], ids=["password", "token"])
+@pytest.mark.parametrize("status", [401, 503])
+async def test_a_start_passes_over_a_node_that_answers_with_an_error(
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    token_name: str,
+    status: int,
+) -> None:
+    """Test the node after it is tried, not only after one that is silent."""
+    hass.config_entries.async_update_entry(
+        current_entry,
+        data={
+            **current_entry.data,
+            CONF_TOKEN_NAME: token_name,
+            CONF_CLUSTER_HOSTS: list(LEARNED),
+        },
+    )
+    fake_api.dead_hosts.add(CONFIGURED)
+    fake_api.routes["version"] = Answers(
+        ResourceException(status, "Error", "not now"), {"version": "9.1"}
+    )
+
+    await hass.config_entries.async_setup(current_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert current_entry.state is ConfigEntryState.LOADED
+    client: ProxmoxClient = current_entry.runtime_data[PROXMOX_CLIENT]
+    assert client.host == LEARNED[1]
+
+
+async def test_a_login_refused_by_a_fallback_asks_for_nothing(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """
+    Test the entry keeps retrying when only another node refuses the password.
+
+    A `pam` password is set per node, so this says nothing about the host
+    that is down - and the form for new credentials could not reach it.
+    """
+    hass.config_entries.async_update_entry(
+        current_entry,
+        data={**current_entry.data, CONF_CLUSTER_HOSTS: list(LEARNED)},
+    )
+
+    with patch(
+        "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+        side_effect=[
+            RequestsConnectionError("down"),
+            AuthenticationError("code: 401"),
+            AuthenticationError("code: 401"),
+        ],
+    ) as login:
+        await hass.config_entries.async_setup(current_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert login.call_count == 3
+    assert current_entry.state is ConfigEntryState.SETUP_RETRY
+    assert not hass.config_entries.flow.async_progress()
 
 
 async def test_a_start_with_nothing_remembered_waits_as_before(
