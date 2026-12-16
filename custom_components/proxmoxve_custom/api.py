@@ -201,6 +201,11 @@ class ProxmoxClient:
         self._issued.append(proxmox)
         return proxmox
 
+    def _discard(self, proxmox: ProxmoxAPI) -> None:
+        """Forget an API object that was never put to use, and close its session."""
+        self._issued = [kept for kept in self._issued if kept is not proxmox]
+        proxmox._store["session"].close()  # noqa: SLF001
+
     def get_api_client(self) -> ProxmoxAPI:
         """Return the ProxmoxAPI client."""
         return self._proxmox
@@ -300,6 +305,7 @@ class ProxmoxClient:
             for offset in range(1, len(self._hosts)):
                 index = (self._host_index + offset) % len(self._hosts)
                 host = self._hosts[index]
+                proxmox = None
                 try:
                     proxmox = self._build(host)
                     proxmox.version.get()
@@ -309,6 +315,8 @@ class ProxmoxClient:
                     ResourceException,
                 ) as error:
                     LOGGER.debug("Fallback host %s cannot be used: %s", host, error)
+                    if proxmox is not None:
+                        self._discard(proxmox)
                     continue
                 LOGGER.warning(
                     "Proxmox at %s stopped answering; using %s until it is back",

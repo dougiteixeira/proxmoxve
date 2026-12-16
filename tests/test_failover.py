@@ -5,7 +5,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from proxmoxer import AuthenticationError
@@ -203,6 +203,26 @@ def test_failover_with_nothing_else_answering_reports_that() -> None:
     assert client.generation == 0
 
 
+def test_a_fallback_that_is_passed_over_leaves_nothing_behind() -> None:
+    """Test every poll of a long outage does not keep another open session."""
+    client = _client()
+    client.learn_hosts(LEARNED)
+    _dead_host(client)
+    issued = list(client._issued)  # noqa: SLF001
+
+    with (
+        patch(
+            "proxmoxer.ProxmoxResource.get",
+            side_effect=ResourceException(503, "Error", "not now"),
+        ),
+        patch("requests.Session.close", autospec=True) as close,
+    ):
+        assert client.failover(client.generation) is False
+
+    assert client._issued == issued  # noqa: SLF001
+    assert close.call_count == len(LEARNED)
+
+
 def test_a_single_host_has_nowhere_to_go() -> None:
     """Test a client that learned nothing does not pretend to fail over."""
     client = _client()
@@ -348,6 +368,10 @@ async def test_a_refused_password_is_not_tried_on_the_other_nodes(
 
     assert current_entry.state is ConfigEntryState.SETUP_ERROR
     assert login.call_count == 1
+    # The form for new credentials is open, and it is for this entry.
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+    assert flows[0]["context"]["entry_id"] == current_entry.entry_id
 
 
 @pytest.mark.parametrize("token_name", ["", "homeassistant"], ids=["password", "token"])
