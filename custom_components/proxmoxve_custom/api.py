@@ -3,6 +3,7 @@
 """Handle API for Proxmox VE."""
 
 import re
+import socket
 import threading
 from collections.abc import Iterable
 from typing import Any
@@ -251,6 +252,14 @@ class ProxmoxClient:
             return False
         return True
 
+    def _addresses(self, host: str) -> set[str]:
+        """Return the addresses a host leads to, none if it cannot be resolved."""
+        try:
+            found = socket.getaddrinfo(host, self._port, type=socket.SOCK_STREAM)
+        except (OSError, UnicodeError):
+            return set()
+        return {entry[4][0] for entry in found}
+
     def failover(self, generation: int, *, verify_current: bool = True) -> bool:
         """
         Move to the next node that answers, once the current one stopped.
@@ -272,6 +281,11 @@ class ProxmoxClient:
         the setup read found the host unreachable a moment ago, and asking
         it again would only wait out a second timeout.
 
+        `cluster/status` lists the host in use as well, by its address. A
+        candidate that leads nowhere but to the addresses that just failed
+        is passed over for the same reason. One that cannot be compared is
+        tried: where only the name stopped resolving, the address still works.
+
         Returns True when a working host is in place (this call's or an
         earlier one's), False when the host is fine or none of the others
         answered.
@@ -287,9 +301,13 @@ class ProxmoxClient:
                     self.host,
                 )
                 return False
+            failed = self._addresses(self.host)
             for offset in range(1, len(self._hosts)):
                 index = (self._host_index + offset) % len(self._hosts)
                 host = self._hosts[index]
+                if (addresses := self._addresses(host)) and addresses <= failed:
+                    LOGGER.debug("Fallback host %s is %s; not tried", host, self.host)
+                    continue
                 try:
                     proxmox = self._build(host)
                     proxmox.version.get()

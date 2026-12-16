@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Tests for moving to another node of the cluster when the configured one is gone."""
 
+import socket
+from contextlib import AbstractContextManager
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -26,6 +28,7 @@ from .fake_api import NODE, FakeProxmox
 
 CONFIGURED = "192.168.10.101"
 LEARNED = ("192.0.2.10", "192.0.2.11")
+NAME = "pve.example.com"
 
 
 def _dead_host(client: ProxmoxClient) -> None:
@@ -471,3 +474,93 @@ async def test_a_node_that_is_off_is_left_alone_from_the_first_refresh(
     # The node listing is cluster-wide and answered by the host itself;
     # everything addressed to the node that is off was skipped.
     assert not [path for path in fake_api.paths() if path.startswith(f"nodes/{NODE}/")]
+
+
+def _resolver(names: dict[str, list[str]]) -> AbstractContextManager:
+    """Return a getaddrinfo that knows `names`, and every address as itself."""
+
+    def getaddrinfo(host: str, port: int | None, *_: object, **__: object) -> list:
+        if host in names:
+            addresses = names[host]
+        elif host.replace(".", "").isdigit():
+            addresses = [host]
+        else:
+            raise socket.gaierror(socket.EAI_NONAME, "name not known")
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port))
+            for address in addresses
+        ]
+
+    return patch(
+        "custom_components.proxmoxve_custom.api.socket.getaddrinfo",
+        side_effect=getaddrinfo,
+    )
+
+
+@pytest.mark.parametrize(
+    ("names", "fallbacks", "asked"),
+    [
+        # A standalone server: its own address is all there is to learn.
+        ({NAME: [LEARNED[0]]}, LEARNED[:1], [NAME]),
+        # A cluster: the other node is still tried, without the wait before it.
+        ({NAME: [LEARNED[0]]}, LEARNED, [NAME, LEARNED[1]]),
+        # The name is all that is broken; the address may well answer.
+        ({}, LEARNED[:1], [NAME, LEARNED[0]]),
+        # The name leads to another interface, or to a proxy in front.
+        ({NAME: [CONFIGURED]}, LEARNED[:1], [NAME, LEARNED[0]]),
+    ],
+    ids=["standalone", "cluster", "name-not-resolved", "other-address"],
+)
+async def test_a_start_does_not_wait_for_the_same_address_twice(
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    *,
+    names: dict[str, list[str]],
+    fallbacks: tuple[str, ...],
+    asked: list[str],
+) -> None:
+    """
+    Test an address the configured name leads to is not tried a second time.
+
+    `cluster/status` lists the configured host too, by its address. Where
+    the entry has its name, that address looked like another node, so a
+    start while the server was off waited out the connect timeout twice for
+    one and the same machine.
+    """
+    hass.config_entries.async_update_entry(
+        current_entry,
+        data={
+            **current_entry.data,
+            CONF_HOST: NAME,
+            CONF_CLUSTER_HOSTS: list(fallbacks),
+        },
+    )
+    fake_api.dead_hosts.update({NAME, *LEARNED})
+
+    with _resolver(names):
+        await hass.config_entries.async_setup(current_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert current_entry.state is ConfigEntryState.SETUP_RETRY
+    assert fake_api.hosts_seen == asked
+    # Only passed over for now, not forgotten.
+    assert current_entry.data[CONF_CLUSTER_HOSTS] == list(fallbacks)
+
+
+def test_the_name_of_the_address_that_stopped_is_passed_over() -> None:
+    """Test it holds the other way round, from a node's address to the name."""
+    client = _client()
+    client.learn_hosts([NAME, LEARNED[0]])
+    _dead_host(client)
+
+    with (
+        _resolver({NAME: [CONFIGURED]}),
+        patch.object(
+            client, "_build", side_effect=lambda host: MagicMock(name=host)
+        ) as build,
+    ):
+        assert client.failover(client.generation) is True
+
+    assert client.host == LEARNED[0]
+    assert [call.args[0] for call in build.call_args_list] == [LEARNED[0]]
