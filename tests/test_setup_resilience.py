@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Tests for surviving an unreachable Proxmox and a Home Assistant shutdown."""
 
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -98,10 +99,14 @@ async def test_a_slow_optional_login_does_not_stop_setup(
         },
     )
 
-    # The first login is the one of the entry itself.
+    def login(*_: Any, password: str | None = None, **__: Any) -> None:
+        """Answer the login of the entry itself, but not the optional one."""
+        if password == "admin-secret":  # noqa: S105
+            msg = "no answer in time"
+            raise ReadTimeout(msg)
+
     with patch(
-        "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
-        side_effect=[None, ReadTimeout("no answer in time")],
+        "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens", side_effect=login
     ):
         await hass.config_entries.async_setup(current_entry.entry_id)
         await hass.async_block_till_done()
