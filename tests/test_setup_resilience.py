@@ -101,7 +101,7 @@ async def test_a_slow_optional_login_does_not_stop_setup(
 
     def login(*_: Any, password: str | None = None, **__: Any) -> None:
         """Answer the login of the entry itself, but not the optional one."""
-        if password == "admin-secret":  # noqa: S105
+        if password == "admin-secret":
             msg = "no answer in time"
             raise ReadTimeout(msg)
 
