@@ -24,6 +24,7 @@ from unittest.mock import patch
 
 from proxmoxer.core import ResourceException
 from requests.exceptions import ConnectionError as RequestsConnectionError
+from requests.exceptions import RequestException
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -556,6 +557,8 @@ class FakeProxmox:
         # host is read off the request URL, so the same table serves every
         # node of the pretend cluster.
         self.dead_hosts: set[str] = set()
+        # What a host in `dead_hosts` fails with.
+        self.dead_error: type[RequestException] = RequestsConnectionError
         self.hosts_seen: list[str] = []
         # Raised on the next POST, for tests of a refused command.
         self.post_error: Exception | None = None
@@ -573,8 +576,8 @@ class FakeProxmox:
         host = url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]
         self.hosts_seen.append(host)
         if host in self.dead_hosts:
-            msg = f"{host} refused the connection"
-            raise RequestsConnectionError(msg)
+            msg = f"{host} did not answer"
+            raise self.dead_error(msg)
         self.calls.append((method, path, data, params))
         if method != "GET":
             if self.post_error is not None:

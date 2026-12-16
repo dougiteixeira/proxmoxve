@@ -132,6 +132,9 @@ class ProxmoxClient:
         error handling, and every one of them read "Unknown error" (#762).
         A token refused here is raised like a refused password.
         """
+        # Looked up before the request, not after it: a name that has moved
+        # on by the time the request gives up says nothing about where it went.
+        tried = self._addresses(self.host) if len(self._hosts) > 1 else set()
         proxmox = self._build(self.host)
         try:
             if len(self._hosts) > 1 or token_name_only(self._token_name):
@@ -147,7 +150,11 @@ class ProxmoxClient:
             # would turn one 401 into as many logins as the cluster is big.
             LOGGER.debug("Configured host %s did not answer: %s", self.host, error)
             # The read above is the proof; there is nothing to ask again.
-            if not self.failover(self.generation, verify_current=False):
+            if not self.failover(
+                self.generation,
+                verify_current=False,
+                dead=tried if isinstance(error, ConnectTimeout) else (),
+            ):
                 raise
             return
         self._proxmox = proxmox
@@ -230,9 +237,9 @@ class ProxmoxClient:
             kept.append(current_host)
         self._hosts, self._host_index = kept, kept.index(current_host)
 
-    def _answers(self) -> bool:
+    def _no_answer(self) -> Exception | None:
         """
-        Return whether the host in use answers `version`.
+        Return why the host in use does not answer `version`, None if it does.
 
         The one read every credential may make, and one the host
         answers itself instead of forwarding it to another node - which
@@ -249,8 +256,8 @@ class ProxmoxClient:
             LOGGER.debug("Host %s answered %s; it is there", self.host, error)
         except (AuthenticationError, RequestException) as error:
             LOGGER.debug("Host %s did not answer: %s", self.host, error)
-            return False
-        return True
+            return error
+        return None
 
     def _addresses(self, host: str) -> set[str]:
         """Return the addresses a host leads to, none if it cannot be resolved."""
@@ -260,7 +267,13 @@ class ProxmoxClient:
             return set()
         return {entry[4][0] for entry in found}
 
-    def failover(self, generation: int, *, verify_current: bool = True) -> bool:
+    def failover(
+        self,
+        generation: int,
+        *,
+        verify_current: bool = True,
+        dead: Iterable[str] = (),
+    ) -> bool:
         """
         Move to the next node that answers, once the current one stopped.
 
@@ -282,9 +295,11 @@ class ProxmoxClient:
         it again would only wait out a second timeout.
 
         `cluster/status` lists the host in use as well, by its address. A
-        candidate that leads nowhere but to the addresses that just failed
-        is passed over for the same reason. One that cannot be compared is
-        tried: where only the name stopped resolving, the address still works.
+        candidate that leads nowhere but to `dead`, the addresses that just
+        timed out, is passed over for the same reason. Only a connect timeout
+        fills it: that one is raised after every address of a name was tried.
+        Any other failure may have come from one address of several, or from
+        the name alone - a certificate, a lookup - so nothing is left out.
 
         Returns True when a working host is in place (this call's or an
         earlier one's), False when the host is fine or none of the others
@@ -295,17 +310,21 @@ class ProxmoxClient:
                 return True
             if len(self._hosts) < 2:
                 return False
-            if verify_current and self._answers():
-                LOGGER.debug(
-                    "%s still answers; leaving the read to fail on its own",
-                    self.host,
-                )
-                return False
-            failed = self._addresses(self.host)
+            if verify_current:
+                tried = self._addresses(self.host)
+                error = self._no_answer()
+                if error is None:
+                    LOGGER.debug(
+                        "%s still answers; leaving the read to fail on its own",
+                        self.host,
+                    )
+                    return False
+                dead = tried if isinstance(error, ConnectTimeout) else ()
+            dead = set(dead)
             for offset in range(1, len(self._hosts)):
                 index = (self._host_index + offset) % len(self._hosts)
                 host = self._hosts[index]
-                if (addresses := self._addresses(host)) and addresses <= failed:
+                if dead and (found := self._addresses(host)) and found <= dead:
                     LOGGER.debug("Fallback host %s is %s; not tried", host, self.host)
                     continue
                 try:

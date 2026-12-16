@@ -14,10 +14,17 @@ from proxmoxer import AuthenticationError
 from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
 from requests.exceptions import ConnectionError as RequestsConnectionError
+from requests.exceptions import (
+    ConnectTimeout,
+    ReadTimeout,
+    RequestException,
+    SSLError,
+)
 
 from custom_components.proxmoxve_custom.api import ProxmoxClient
 from custom_components.proxmoxve_custom.const import (
     CONF_CLUSTER_HOSTS,
+    CONF_TOKEN_NAME,
     COORDINATORS,
     PROXMOX_CLIENT,
     ProxmoxType,
@@ -498,24 +505,36 @@ def _resolver(names: dict[str, list[str]]) -> AbstractContextManager:
 
 
 @pytest.mark.parametrize(
-    ("names", "fallbacks", "asked"),
+    ("failure", "names", "fallbacks", "asked"),
     [
         # A standalone server: its own address is all there is to learn.
-        ({NAME: [LEARNED[0]]}, LEARNED[:1], [NAME]),
+        (ConnectTimeout, {NAME: [LEARNED[0]]}, LEARNED[:1], [NAME]),
         # A cluster: the other node is still tried, without the wait before it.
-        ({NAME: [LEARNED[0]]}, LEARNED, [NAME, LEARNED[1]]),
+        (ConnectTimeout, {NAME: [LEARNED[0]]}, LEARNED, [NAME, LEARNED[1]]),
+        # Connecting timed out on every address of the name.
+        (ConnectTimeout, {NAME: list(LEARNED)}, LEARNED, [NAME]),
         # The name is all that is broken; the address may well answer.
-        ({}, LEARNED[:1], [NAME, LEARNED[0]]),
+        (RequestsConnectionError, {}, LEARNED[:1], [NAME, LEARNED[0]]),
         # The name leads to another interface, or to a proxy in front.
-        ({NAME: [CONFIGURED]}, LEARNED[:1], [NAME, LEARNED[0]]),
+        (ConnectTimeout, {NAME: [CONFIGURED]}, LEARNED[:1], [NAME, LEARNED[0]]),
+        # The certificate may be good for the address and not for the name.
+        (SSLError, {NAME: [LEARNED[0]]}, LEARNED[:1], [NAME, LEARNED[0]]),
     ],
-    ids=["standalone", "cluster", "name-not-resolved", "other-address"],
+    ids=[
+        "standalone",
+        "cluster",
+        "every-address",
+        "name-not-resolved",
+        "other-address",
+        "certificate",
+    ],
 )
 async def test_a_start_does_not_wait_for_the_same_address_twice(
     hass: HomeAssistant,
     fake_api: FakeProxmox,
     current_entry: MockConfigEntry,
     *,
+    failure: type[RequestException],
     names: dict[str, list[str]],
     fallbacks: tuple[str, ...],
     asked: list[str],
@@ -526,17 +545,20 @@ async def test_a_start_does_not_wait_for_the_same_address_twice(
     `cluster/status` lists the configured host too, by its address. Where
     the entry has its name, that address looked like another node, so a
     start while the server was off waited out the connect timeout twice for
-    one and the same machine.
+    one and the same machine. Any other failure proves less than that, and
+    the address is tried as before.
     """
     hass.config_entries.async_update_entry(
         current_entry,
         data={
             **current_entry.data,
             CONF_HOST: NAME,
+            CONF_TOKEN_NAME: "homeassistant",
             CONF_CLUSTER_HOSTS: list(fallbacks),
         },
     )
     fake_api.dead_hosts.update({NAME, *LEARNED})
+    fake_api.dead_error = failure
 
     with _resolver(names):
         await hass.config_entries.async_setup(current_entry.entry_id)
@@ -548,11 +570,78 @@ async def test_a_start_does_not_wait_for_the_same_address_twice(
     assert current_entry.data[CONF_CLUSTER_HOSTS] == list(fallbacks)
 
 
+def _built_by_name(
+    names: dict[str, list[str]], failure: Exception, *, moves_to: str | None = None
+) -> list[str]:
+    """
+    Build a client for `NAME`, which fails, and return the hosts it asked.
+
+    With `moves_to` the name leads to that address by the time it fails.
+    """
+    client = ProxmoxClient(
+        host=NAME,
+        user="homeassistant",
+        password="secret",  # noqa: S106 - invented
+        token_name="homeassistant",  # noqa: S106 - not a secret
+        realm="pve",
+        verify_ssl=False,
+        fallback_hosts=LEARNED,
+    )
+    asked: list[str] = []
+
+    def build(host: str) -> MagicMock:
+        def version() -> dict[str, str]:
+            asked.append(host)
+            if host != NAME:
+                return {"version": "9.1"}
+            if moves_to is not None:
+                names[NAME] = [moves_to]
+            raise failure
+
+        api = MagicMock(name=host)
+        api.version.get.side_effect = version
+        return api
+
+    with _resolver(names), patch.object(client, "_build", side_effect=build):
+        client.build_client()
+
+    assert client.host == asked[-1]
+    return asked
+
+
+def test_a_silent_address_says_nothing_about_the_others() -> None:
+    """
+    Test a read timeout does not rule out the addresses of a name.
+
+    One address took the connection and went silent. The others were never
+    asked, and nothing says which one it was.
+    """
+    names = {NAME: list(LEARNED)}
+
+    assert _built_by_name(names, ReadTimeout("silent")) == [NAME, LEARNED[0]]
+
+
+def test_a_name_that_moved_while_it_was_tried_is_no_reason_to_skip() -> None:
+    """
+    Test the addresses compared are those from before the request.
+
+    The name led to an address that timed out, and by then leads to another
+    one. That other address has not been tried, and may well answer.
+    """
+    names = {NAME: [CONFIGURED]}
+
+    assert _built_by_name(names, ConnectTimeout("timed out"), moves_to=LEARNED[0]) == [
+        NAME,
+        LEARNED[0],
+    ]
+
+
 def test_the_name_of_the_address_that_stopped_is_passed_over() -> None:
     """Test it holds the other way round, from a node's address to the name."""
     client = _client()
     client.learn_hosts([NAME, LEARNED[0]])
     _dead_host(client)
+    client.get_api_client().version.get.side_effect = ConnectTimeout("timed out")
 
     with (
         _resolver({NAME: [CONFIGURED]}),
