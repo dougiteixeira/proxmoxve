@@ -3,6 +3,8 @@
 """Tests for moving to another node of the cluster when the configured one is gone."""
 
 import socket
+import threading
+import time
 from contextlib import AbstractContextManager
 from unittest.mock import MagicMock, patch
 
@@ -607,6 +609,36 @@ def _built_by_name(
 
     assert client.host == asked[-1]
     return asked
+
+
+def test_a_lookup_that_hangs_does_not_hold_up_the_fallback() -> None:
+    """Test a DNS server that is down costs a moment, and leaves every host in."""
+    client = _client()
+    client.learn_hosts(LEARNED)
+    client._proxmox = MagicMock()  # noqa: SLF001
+    client._proxmox.version.get.side_effect = ConnectTimeout("silent")  # noqa: SLF001
+    release = threading.Event()
+
+    def getaddrinfo(*_: object, **__: object) -> list:
+        release.wait(10)
+        return []
+
+    try:
+        with (
+            patch(
+                "custom_components.proxmoxve_custom.api.socket.getaddrinfo",
+                side_effect=getaddrinfo,
+            ),
+            patch("custom_components.proxmoxve_custom.api.RESOLVE_TIMEOUT", 0.05),
+            patch.object(client, "_build", return_value=MagicMock()),
+        ):
+            started = time.monotonic()
+            assert client.failover(client.generation) is True
+            assert time.monotonic() - started < 5
+    finally:
+        release.set()
+
+    assert client.host == LEARNED[0]
 
 
 def test_a_silent_address_says_nothing_about_the_others() -> None:

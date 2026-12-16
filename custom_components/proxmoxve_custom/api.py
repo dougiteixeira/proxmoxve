@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Handle API for Proxmox VE."""
 
+import contextlib
 import re
 import socket
 import threading
@@ -32,6 +33,9 @@ from .const import (
 
 AUTH_STATUS_PATTERN = re.compile(r"code: (\d+)")
 API_TIMEOUT = 30
+
+# How long the lookup that only saves a second attempt may take (seconds).
+RESOLVE_TIMEOUT = 3
 
 
 def auth_error_status(error: BaseException) -> int | None:
@@ -260,12 +264,28 @@ class ProxmoxClient:
         return None
 
     def _addresses(self, host: str) -> set[str]:
-        """Return the addresses a host leads to, none if it cannot be resolved."""
-        try:
-            found = socket.getaddrinfo(host, self._port, type=socket.SOCK_STREAM)
-        except (OSError, UnicodeError):
-            return set()
-        return {entry[4][0] for entry in found}
+        """
+        Return the addresses a host leads to, none if it cannot be resolved.
+
+        `getaddrinfo` takes no timeout, and with a DNS server that is down it
+        can block for longer than the request this is meant to save. So it
+        runs aside, and a lookup that takes too long counts as no answer:
+        the host is then tried like any other.
+        """
+        found: list[str] = []
+
+        def look_up() -> None:
+            # Nothing resolved is a valid outcome, the caller sees no address.
+            with contextlib.suppress(OSError, UnicodeError):
+                entries = socket.getaddrinfo(host, self._port, type=socket.SOCK_STREAM)
+                found.extend([entry[4][0] for entry in entries])
+
+        thread = threading.Thread(
+            target=look_up, name="proxmoxve_custom lookup", daemon=True
+        )
+        thread.start()
+        thread.join(RESOLVE_TIMEOUT)
+        return set(found)
 
     def failover(
         self,
