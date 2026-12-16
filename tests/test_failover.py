@@ -16,6 +16,7 @@ from requests.exceptions import ConnectionError as RequestsConnectionError
 from custom_components.proxmoxve_custom.api import ProxmoxClient
 from custom_components.proxmoxve_custom.const import (
     CONF_CLUSTER_HOSTS,
+    CONF_TOKEN_NAME,
     COORDINATORS,
     PROXMOX_CLIENT,
     ProxmoxType,
@@ -289,8 +290,12 @@ async def test_the_entry_remembers_the_cluster_for_the_next_start(
     assert current_entry.data[CONF_CLUSTER_HOSTS] == list(LEARNED)
 
 
+@pytest.mark.parametrize("token_name", ["", "homeassistant"], ids=["password", "token"])
 async def test_a_start_while_the_configured_host_is_down(
-    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    token_name: str,
 ) -> None:
     """
     Test the reported problem: a restart took the entry out until the node was back.
@@ -300,10 +305,17 @@ async def test_a_start_while_the_configured_host_is_down(
     configured node is down - a rack rebuild, in the report - then had
     nowhere to go, because setup begins against the configured host and
     nothing else was known.
+
+    A password is checked while the client is built, a token only by the
+    read after it. The host can be found gone in either place.
     """
     hass.config_entries.async_update_entry(
         current_entry,
-        data={**current_entry.data, CONF_CLUSTER_HOSTS: list(LEARNED)},
+        data={
+            **current_entry.data,
+            CONF_TOKEN_NAME: token_name,
+            CONF_CLUSTER_HOSTS: list(LEARNED),
+        },
     )
     fake_api.dead_hosts.add(CONFIGURED)
 
@@ -316,6 +328,26 @@ async def test_a_start_while_the_configured_host_is_down(
     # Still the configured host's entry; it is where setup goes again once
     # the node is back, and nothing was rewritten behind the user's back.
     assert current_entry.data[CONF_HOST] == CONFIGURED
+
+
+async def test_a_refused_password_is_not_tried_on_the_other_nodes(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test a host that answers the login with a 401 is not a host that is gone."""
+    hass.config_entries.async_update_entry(
+        current_entry,
+        data={**current_entry.data, CONF_CLUSTER_HOSTS: list(LEARNED)},
+    )
+
+    with patch(
+        "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+        side_effect=AuthenticationError("code: 401"),
+    ) as login:
+        await hass.config_entries.async_setup(current_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert current_entry.state is ConfigEntryState.SETUP_ERROR
+    assert login.call_count == 1
 
 
 async def test_a_start_with_nothing_remembered_waits_as_before(

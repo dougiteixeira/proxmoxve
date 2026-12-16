@@ -130,9 +130,12 @@ class ProxmoxClient:
         secret that is wrong only on the next step, outside the form's
         error handling, and every one of them read "Unknown error" (#762).
         A token refused here is raised like a refused password.
+
+        With a password the login is the first request, so that is where a
+        host that is down shows itself - before the read is ever made.
         """
-        proxmox = self._build(self.host)
         try:
+            proxmox = self._build(self.host)
             if len(self._hosts) > 1 or token_name_only(self._token_name):
                 proxmox.version.get()
         except ResourceException as error:
@@ -145,7 +148,7 @@ class ProxmoxClient:
             # every node of the cluster, and walking all of them for that
             # would turn one 401 into as many logins as the cluster is big.
             LOGGER.debug("Configured host %s did not answer: %s", self.host, error)
-            # The read above is the proof; there is nothing to ask again.
+            # The request above is the proof; there is nothing to ask again.
             if not self.failover(self.generation, verify_current=False):
                 raise
             return
