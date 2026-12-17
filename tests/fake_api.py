@@ -24,7 +24,7 @@ from unittest.mock import patch
 
 from proxmoxer.core import ResourceException
 from requests.exceptions import ConnectionError as RequestsConnectionError
-from requests.exceptions import RequestException
+from requests.exceptions import RequestException, SSLError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -559,6 +559,9 @@ class FakeProxmox:
         self.dead_hosts: set[str] = set()
         # What a host in `dead_hosts` fails with.
         self.dead_error: type[RequestException] = RequestsConnectionError
+        # Hosts whose certificate does not hold the name they are asked by:
+        # an ACME certificate names the node, never its address.
+        self.ssl_rejecting_hosts: set[str] = set()
         self.hosts_seen: list[str] = []
         # Raised on the next POST, for tests of a refused command.
         self.post_error: Exception | None = None
@@ -578,6 +581,9 @@ class FakeProxmox:
         if host in self.dead_hosts:
             msg = f"{host} did not answer"
             raise self.dead_error(msg)
+        if host in self.ssl_rejecting_hosts:
+            msg = f"certificate is not valid for {host}"
+            raise SSLError(msg)
         self.calls.append((method, path, data, params))
         if method != "GET":
             if self.post_error is not None:
@@ -600,6 +606,9 @@ class FakeProxmox:
         if host in self.dead_hosts:
             msg = f"{host} refused the connection"
             raise RequestsConnectionError(msg)
+        if host in self.ssl_rejecting_hosts:
+            msg = f"certificate is not valid for {host}"
+            raise SSLError(msg)
 
     def paths(self, method: str = "GET") -> list[str]:
         """Return the paths requested with `method`, in order."""

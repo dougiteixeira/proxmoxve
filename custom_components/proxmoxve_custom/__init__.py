@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import warnings
 from typing import TYPE_CHECKING, Any
 
@@ -545,14 +546,54 @@ async def _learn_cluster_hosts(
     # former cluster now consists of a single standalone node. An empty or
     # malformed response is not evidence that the cached peers were removed.
     if nodes:
+        domain = (
+            _domain_of(config_entry.data[CONF_HOST])
+            if config_entry.data.get(CONF_VERIFY_SSL)
+            else None
+        )
         client.learn_hosts(
-            [entry["ip"] for entry in nodes if entry.get("ip")], replace=True
+            [
+                host
+                for entry in nodes
+                for host in (
+                    # The local node is the configured host itself.
+                    f"{entry['name']}.{domain}"
+                    if domain
+                    and not entry.get("local")
+                    and isinstance(entry.get("name"), str)
+                    else None,
+                    entry.get("ip"),
+                )
+                if host
+            ],
+            replace=True,
         )
     if len(client.hosts) > 1:
         LOGGER.debug("Fallback hosts for %s: %s", client.host, client.hosts[1:])
     _remember_cluster_hosts(hass, config_entry, client)
     local = next((entry for entry in nodes if entry.get("local")), None)
     return str(local["name"]) if local and local.get("name") else None
+
+
+def _domain_of(host: str) -> str | None:
+    """
+    Return the domain of a configured host name, or None for an address.
+
+    `cluster/status` gives every node by its address, and a certificate is
+    rarely issued for an address: one from ACME names only the node's full
+    name. With verification on, a node reached by its address is refused
+    before it can answer, so every other node of the cluster looked down.
+    Where the configured host is a full name, the other nodes are tried as
+    `<node>.<domain>` first, and by their address after that.
+    """
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        pass
+    else:
+        return None
+    _, dot, domain = host.partition(".")
+    return domain.lower() if dot and domain else None
 
 
 def _remember_cluster_hosts(
