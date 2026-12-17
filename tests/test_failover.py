@@ -9,7 +9,7 @@ from contextlib import AbstractContextManager
 from unittest.mock import MagicMock, patch
 
 import pytest
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from proxmoxer import AuthenticationError
@@ -34,7 +34,7 @@ from custom_components.proxmoxve_custom.const import (
 )
 from custom_components.proxmoxve_custom.coordinator import shared_resources
 
-from .fake_api import NODE, FakeProxmox
+from .fake_api import NODE, Answers, FakeProxmox
 
 CONFIGURED = "192.168.10.101"
 LEARNED = ("192.0.2.10", "192.0.2.11")
@@ -215,6 +215,26 @@ def test_failover_with_nothing_else_answering_reports_that() -> None:
     assert client.generation == 0
 
 
+def test_a_fallback_that_is_passed_over_leaves_nothing_behind() -> None:
+    """Test every poll of a long outage does not keep another open session."""
+    client = _client()
+    client.learn_hosts(LEARNED)
+    _dead_host(client)
+    issued = list(client._issued)  # noqa: SLF001
+
+    with (
+        patch(
+            "proxmoxer.ProxmoxResource.get",
+            side_effect=ResourceException(503, "Error", "not now"),
+        ),
+        patch("requests.Session.close", autospec=True) as close,
+    ):
+        assert client.failover(client.generation) is False
+
+    assert client._issued == issued  # noqa: SLF001
+    assert close.call_count == len(LEARNED)
+
+
 def test_a_single_host_has_nowhere_to_go() -> None:
     """Test a client that learned nothing does not pretend to fail over."""
     client = _client()
@@ -302,8 +322,12 @@ async def test_the_entry_remembers_the_cluster_for_the_next_start(
     assert current_entry.data[CONF_CLUSTER_HOSTS] == list(LEARNED)
 
 
+@pytest.mark.parametrize("token_name", ["", "homeassistant"], ids=["password", "token"])
 async def test_a_start_while_the_configured_host_is_down(
-    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    token_name: str,
 ) -> None:
     """
     Test the reported problem: a restart took the entry out until the node was back.
@@ -313,10 +337,17 @@ async def test_a_start_while_the_configured_host_is_down(
     configured node is down - a rack rebuild, in the report - then had
     nowhere to go, because setup begins against the configured host and
     nothing else was known.
+
+    A password is checked while the client is built, a token only by the
+    read after it. The host can be found gone in either place.
     """
     hass.config_entries.async_update_entry(
         current_entry,
-        data={**current_entry.data, CONF_CLUSTER_HOSTS: list(LEARNED)},
+        data={
+            **current_entry.data,
+            CONF_TOKEN_NAME: token_name,
+            CONF_CLUSTER_HOSTS: list(LEARNED),
+        },
     )
     fake_api.dead_hosts.add(CONFIGURED)
 
@@ -329,6 +360,91 @@ async def test_a_start_while_the_configured_host_is_down(
     # Still the configured host's entry; it is where setup goes again once
     # the node is back, and nothing was rewritten behind the user's back.
     assert current_entry.data[CONF_HOST] == CONFIGURED
+
+
+async def test_a_refused_password_is_not_tried_on_the_other_nodes(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test a host that answers the login with a 401 is not a host that is gone."""
+    hass.config_entries.async_update_entry(
+        current_entry,
+        data={**current_entry.data, CONF_CLUSTER_HOSTS: list(LEARNED)},
+    )
+
+    with patch(
+        "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+        side_effect=AuthenticationError("code: 401"),
+    ) as login:
+        await hass.config_entries.async_setup(current_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert current_entry.state is ConfigEntryState.SETUP_ERROR
+    assert login.call_count == 1
+    # The form for new credentials is open, and it is for this entry.
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+    assert flows[0]["context"]["entry_id"] == current_entry.entry_id
+
+
+@pytest.mark.parametrize("token_name", ["", "homeassistant"], ids=["password", "token"])
+@pytest.mark.parametrize("status", [401, 503])
+async def test_a_start_passes_over_a_node_that_answers_with_an_error(
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    token_name: str,
+    status: int,
+) -> None:
+    """Test the node after it is tried, not only after one that is silent."""
+    hass.config_entries.async_update_entry(
+        current_entry,
+        data={
+            **current_entry.data,
+            CONF_TOKEN_NAME: token_name,
+            CONF_CLUSTER_HOSTS: list(LEARNED),
+        },
+    )
+    fake_api.dead_hosts.add(CONFIGURED)
+    fake_api.routes["version"] = Answers(
+        ResourceException(status, "Error", "not now"), {"version": "9.1"}
+    )
+
+    await hass.config_entries.async_setup(current_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert current_entry.state is ConfigEntryState.LOADED
+    client: ProxmoxClient = current_entry.runtime_data[PROXMOX_CLIENT]
+    assert client.host == LEARNED[1]
+
+
+async def test_a_login_refused_by_a_fallback_asks_for_nothing(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """
+    Test the entry keeps retrying when only another node refuses the password.
+
+    A `pam` password is set per node, so this says nothing about the host
+    that is down - and the form for new credentials could not reach it.
+    """
+    hass.config_entries.async_update_entry(
+        current_entry,
+        data={**current_entry.data, CONF_CLUSTER_HOSTS: list(LEARNED)},
+    )
+
+    with patch(
+        "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+        side_effect=[
+            RequestsConnectionError("down"),
+            AuthenticationError("code: 401"),
+            AuthenticationError("code: 401"),
+        ],
+    ) as login:
+        await hass.config_entries.async_setup(current_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert login.call_count == 3
+    assert current_entry.state is ConfigEntryState.SETUP_RETRY
+    assert not hass.config_entries.flow.async_progress()
 
 
 async def test_a_start_with_nothing_remembered_waits_as_before(
