@@ -23,6 +23,7 @@ from requests.exceptions import (
     SSLError,
 )
 
+from custom_components.proxmoxve_custom import api
 from custom_components.proxmoxve_custom.api import ProxmoxClient
 from custom_components.proxmoxve_custom.const import (
     CONF_CLUSTER_HOSTS,
@@ -639,6 +640,45 @@ def test_a_lookup_that_hangs_does_not_hold_up_the_fallback() -> None:
         release.set()
 
     assert client.host == LEARNED[0]
+
+
+def test_lookups_that_hang_do_not_pile_up() -> None:
+    """Test a hanging lookup is the only one, also for another client."""
+    release = threading.Event()
+    started: list[str] = []
+
+    def getaddrinfo(host: str, *_: object, **__: object) -> list:
+        started.append(host)
+        release.wait(10)
+        return []
+
+    try:
+        with (
+            patch(
+                "custom_components.proxmoxve_custom.api.socket.getaddrinfo",
+                side_effect=getaddrinfo,
+            ),
+            patch("custom_components.proxmoxve_custom.api.RESOLVE_TIMEOUT", 0.05),
+        ):
+            for client in (_client(), _client()):
+                for _ in range(3):
+                    assert client._addresses(NAME) == set()  # noqa: SLF001
+            assert started == [NAME]
+    finally:
+        release.set()
+
+    # The slot is free again once the lookup came back.
+    assert api._LOOKUP_SLOT.acquire(timeout=5)  # noqa: SLF001
+    api._LOOKUP_SLOT.release()  # noqa: SLF001
+
+
+def test_a_lookup_without_a_thread_frees_the_slot() -> None:
+    """Test a thread that cannot start leaves the next lookup its turn."""
+    with patch.object(threading.Thread, "start", side_effect=RuntimeError("no thread")):
+        assert _client()._addresses(NAME) == set()  # noqa: SLF001
+
+    assert api._LOOKUP_SLOT.acquire(blocking=False)  # noqa: SLF001
+    api._LOOKUP_SLOT.release()  # noqa: SLF001
 
 
 def test_a_silent_address_says_nothing_about_the_others() -> None:

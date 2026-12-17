@@ -37,6 +37,10 @@ API_TIMEOUT = 30
 # How long the lookup that only saves a second attempt may take (seconds).
 RESOLVE_TIMEOUT = 3
 
+# One such lookup at a time, over all clients. A lookup cannot be cancelled, so
+# one that hangs keeps its thread; the slot keeps others from piling up behind it.
+_LOOKUP_SLOT = threading.Lock()
+
 
 def auth_error_status(error: BaseException) -> int | None:
     """
@@ -276,14 +280,26 @@ class ProxmoxClient:
 
         def look_up() -> None:
             # Nothing resolved is a valid outcome, the caller sees no address.
-            with contextlib.suppress(OSError, UnicodeError):
-                entries = socket.getaddrinfo(host, self._port, type=socket.SOCK_STREAM)
-                found.extend([entry[4][0] for entry in entries])
+            try:
+                with contextlib.suppress(OSError, UnicodeError):
+                    entries = socket.getaddrinfo(
+                        host, self._port, type=socket.SOCK_STREAM
+                    )
+                    found.extend([entry[4][0] for entry in entries])
+            finally:
+                _LOOKUP_SLOT.release()
 
+        if not _LOOKUP_SLOT.acquire(timeout=RESOLVE_TIMEOUT):
+            return set()
         thread = threading.Thread(
             target=look_up, name="proxmoxve_custom lookup", daemon=True
         )
-        thread.start()
+        try:
+            thread.start()
+        except RuntimeError:
+            # No thread to be had, so the lookup that would free the slot never ran.
+            _LOOKUP_SLOT.release()
+            return set()
         thread.join(RESOLVE_TIMEOUT)
         return set(found)
 
