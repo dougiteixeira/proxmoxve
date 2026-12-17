@@ -130,9 +130,12 @@ class ProxmoxClient:
         secret that is wrong only on the next step, outside the form's
         error handling, and every one of them read "Unknown error" (#762).
         A token refused here is raised like a refused password.
+
+        With a password the login is the first request, so that is where a
+        host that is down shows itself - before the read is ever made.
         """
-        proxmox = self._build(self.host)
         try:
+            proxmox = self._build(self.host)
             if len(self._hosts) > 1 or token_name_only(self._token_name):
                 proxmox.version.get()
         except ResourceException as error:
@@ -145,7 +148,7 @@ class ProxmoxClient:
             # every node of the cluster, and walking all of them for that
             # would turn one 401 into as many logins as the cluster is big.
             LOGGER.debug("Configured host %s did not answer: %s", self.host, error)
-            # The read above is the proof; there is nothing to ask again.
+            # The request above is the proof; there is nothing to ask again.
             if not self.failover(self.generation, verify_current=False):
                 raise
             return
@@ -197,6 +200,11 @@ class ProxmoxClient:
         session.mount("https://", adapter)
         self._issued.append(proxmox)
         return proxmox
+
+    def _discard(self, proxmox: ProxmoxAPI) -> None:
+        """Forget an API object that was never put to use, and close its session."""
+        self._issued = [kept for kept in self._issued if kept is not proxmox]
+        proxmox._store["session"].close()  # noqa: SLF001
 
     def get_api_client(self) -> ProxmoxAPI:
         """Return the ProxmoxAPI client."""
@@ -259,7 +267,14 @@ class ProxmoxClient:
         at once; the first one through switches and the rest see the changed
         generation and simply retry. A candidate has to answer `version` -
         the one call every credential may make - before it counts, since a
-        token client is built without touching the network.
+        token client is built without touching the network. One that answers
+        with an error is passed over like one that does not answer.
+
+        That goes for a refused login as well. A password of the `pam` realm
+        is set per node, so it can be wrong there and right on the host that
+        is down. And the form for new credentials logs in on the configured
+        host: asking while that one is away would end the retries over a
+        question that cannot be answered yet.
 
         The host is asked first whether it is really gone, because a
         failed read is no proof that it is: a path names a node, and the
@@ -290,11 +305,18 @@ class ProxmoxClient:
             for offset in range(1, len(self._hosts)):
                 index = (self._host_index + offset) % len(self._hosts)
                 host = self._hosts[index]
+                proxmox = None
                 try:
                     proxmox = self._build(host)
                     proxmox.version.get()
-                except (AuthenticationError, RequestException) as error:
-                    LOGGER.debug("Fallback host %s did not answer: %s", host, error)
+                except (
+                    AuthenticationError,
+                    RequestException,
+                    ResourceException,
+                ) as error:
+                    LOGGER.debug("Fallback host %s cannot be used: %s", host, error)
+                    if proxmox is not None:
+                        self._discard(proxmox)
                     continue
                 LOGGER.warning(
                     "Proxmox at %s stopped answering; using %s until it is back",

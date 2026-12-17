@@ -590,13 +590,21 @@ class FakeProxmox:
             raise answer
         return copy.deepcopy(answer)
 
+    def login(self, auth: Any, **_: Any) -> None:
+        """Accept every password, on a host that is there to check it."""
+        host = auth.base_url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]
+        self.hosts_seen.append(host)
+        if host in self.dead_hosts:
+            msg = f"{host} refused the connection"
+            raise RequestsConnectionError(msg)
+
     def paths(self, method: str = "GET") -> list[str]:
         """Return the paths requested with `method`, in order."""
         return [path for called, path, _, _ in self.calls if called == method]
 
     @contextmanager
     def patched(self) -> Iterator[FakeProxmox]:
-        """Route every proxmoxer request here, and skip the login round-trip."""
+        """Route every proxmoxer request here, the login included."""
         with (
             patch(
                 "proxmoxer.ProxmoxResource._request",
@@ -605,7 +613,8 @@ class FakeProxmox:
             ),
             patch(
                 "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
-                return_value=None,
+                autospec=True,
+                side_effect=self.login,
             ),
         ):
             yield self
