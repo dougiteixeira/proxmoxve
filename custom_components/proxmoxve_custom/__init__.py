@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
-import warnings
 from typing import TYPE_CHECKING, Any
 
+from aioproxmox.exceptions import ProxmoxAPIError, ProxmoxAuthError
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -18,7 +18,11 @@ from homeassistant.const import (
     EVENT_HOMEASSISTANT_STOP,
     Platform,
 )
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryError,
+    ConfigEntryNotReady,
+)
 from homeassistant.helpers import (
     device_registry as dr,
 )
@@ -29,22 +33,21 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 from homeassistant.helpers.device_registry import DeviceInfo
-from proxmoxer import AuthenticationError
-from proxmoxer.core import ResourceException
-from requests.exceptions import (
-    ConnectionError as connError,
-)
-from requests.exceptions import (
-    RequestException,
-    RetryError,
-    SSLError,
-    Timeout,
-)
-from urllib3.exceptions import InsecureRequestWarning
 
-from .api import ProxmoxClient, auth_error_status, get_api
+from .api import (
+    CONNECTION_ERRORS,
+    REQUEST_ERRORS,
+    SSL_ERRORS,
+    TIMEOUT_ERRORS,
+    CABundleError,
+    ProxmoxClient,
+    auth_error_status,
+    get_api,
+    is_auth_error,
+)
 from .const import (
     CONF_AUTO_DISCOVERY,
+    CONF_CA_BUNDLE,
     CONF_CLUSTER_HOSTS,
     CONF_DISKS_ENABLE,
     CONF_HA_ADMIN_PASSWORD,
@@ -121,6 +124,7 @@ from .permissions import (
     is_granted,
 )
 from .services import async_register_services
+from .stagger import async_stagger_polling
 from .storage import (
     STORAGE_PREFIX,
     is_shared_storage_id,
@@ -131,9 +135,9 @@ from .storage import (
 )
 
 if TYPE_CHECKING:
+    from aioproxmox import ProxmoxVE
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Event, HomeAssistant
-    from proxmoxer import ProxmoxAPI
 
     from .models import ProxmoxDiskData, ProxmoxStorageData
 
@@ -145,12 +149,9 @@ PLATFORMS = [
 ]
 
 
-warnings.filterwarnings("ignore", category=InsecureRequestWarning)
-
-
 async def _get_api_or_retry_setup(
     hass: HomeAssistant,
-    proxmox: ProxmoxAPI,
+    proxmox: ProxmoxVE,
     api_path: str,
     host: str,
 ) -> dict | list | None:
@@ -160,23 +161,15 @@ async def _get_api_or_retry_setup(
     An exception escaping async_setup_entry leaves the entry in SETUP_ERROR,
     which Home Assistant does not retry - the integration then stays dead until
     it is reloaded by hand, even once Proxmox is back. ConfigEntryNotReady is
-    what asks for the retry. build_client already translates these exceptions,
-    but it only reaches the network when authenticating with a password; with
-    an API token it constructs the client offline, so the first call to fail is
-    this one. A host that takes the connection and does not answer in time
-    raises ReadTimeout, which is a Timeout but no ConnectionError.
+    what asks for the retry. build_client already proved the credentials,
+    so what fails here is the host going away in between, or a read the
+    credentials may not make.
     """
     try:
-        return await hass.async_add_executor_job(get_api, proxmox, api_path)
-    except AuthenticationError as error:
-        raise ConfigEntryAuthFailed from error
-    except (
-        SSLError,
-        Timeout,
-        RetryError,
-        connError,
-        ResourceException,
-    ) as error:
+        return await get_api(proxmox, api_path)
+    except REQUEST_ERRORS as error:
+        if is_auth_error(error):
+            raise ConfigEntryAuthFailed from error
         msg = f"Connection is unreachable to host {host}"
         raise ConfigEntryNotReady(msg) from error
 
@@ -228,7 +221,7 @@ def _resource_exists_again(
 async def _async_setup_node(  # noqa: PLR0917
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    proxmox: ProxmoxAPI,
+    proxmox: ProxmoxVE,
     node: str,
     coordinators: dict[str, Any],
     nodes_api: list | dict | None,
@@ -344,7 +337,7 @@ async def _async_setup_node(  # noqa: PLR0917
             disks = await read_node_list(
                 hass, config_entry, proxmox, f"nodes/{node}/disks/list"
             )
-        except ResourceException:
+        except REQUEST_ERRORS:
             return coordinator_node
 
         disks = disks if disks is not None else []
@@ -369,7 +362,7 @@ async def _async_setup_node(  # noqa: PLR0917
             pools = await read_node_list(
                 hass, config_entry, proxmox, f"nodes/{node}/disks/zfs"
             )
-        except ResourceException as e:
+        except REQUEST_ERRORS as e:
             LOGGER.exception(e)
             return coordinator_node
 
@@ -393,7 +386,7 @@ async def _async_setup_node(  # noqa: PLR0917
 async def _async_setup_guest(  # noqa: PLR0917
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    proxmox: ProxmoxAPI,
+    proxmox: ProxmoxVE,
     api_category: ProxmoxType,
     vm_id: str | int,
     coordinators: dict[str, Any],
@@ -446,7 +439,7 @@ async def _async_setup_guest(  # noqa: PLR0917
 async def _async_setup_storage(  # noqa: PLR0917
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    proxmox: ProxmoxAPI,
+    proxmox: ProxmoxVE,
     storage_id: str,
     coordinators: dict[str, Any],
     resources: list | dict | None,
@@ -518,7 +511,7 @@ async def _learn_cluster_hosts(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     client: ProxmoxClient,
-    proxmox: ProxmoxAPI,
+    proxmox: ProxmoxVE,
 ) -> str | None:
     """
     Tell the client what the other nodes of the cluster answer on.
@@ -533,8 +526,8 @@ async def _learn_cluster_hosts(
     listing marks as `local`, or None when that could not be read.
     """
     try:
-        status = await hass.async_add_executor_job(get_api, proxmox, "cluster/status")
-    except (AuthenticationError, RequestException, ResourceException) as error:
+        status = await get_api(proxmox, "cluster/status")
+    except REQUEST_ERRORS as error:
         LOGGER.debug("Cluster members not read, no fallback hosts: %s", error)
         return None
     nodes = [
@@ -700,9 +693,11 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     realm = entry_data[CONF_REALM]
     password = entry_data[CONF_PASSWORD]
     verify_ssl = entry_data[CONF_VERIFY_SSL]
+    ca_bundle = entry_data.get(CONF_CA_BUNDLE, "")
 
     # Construct an API client with the given data for the given host
     proxmox_client = ProxmoxClient(
+        hass,
         host=host,
         port=port,
         user=user,
@@ -710,36 +705,38 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         realm=realm,
         password=password,
         verify_ssl=verify_ssl,
+        ca_bundle=ca_bundle,
         fallback_hosts=entry_data.get(CONF_CLUSTER_HOSTS, []),
     )
     try:
-        await hass.async_add_executor_job(proxmox_client.build_client)
-    except AuthenticationError as error:
-        # proxmoxer raises the same error for a refused password and for an
+        await proxmox_client.build_client()
+    except CABundleError as error:
+        # A path that cannot be read will not read itself next time; this
+        # is for the person who typed it, not for a retry.
+        raise ConfigEntryError(str(error)) from error
+    except ProxmoxAuthError as error:
+        # The login fails the same way for a refused password and for an
         # API that is up but not issuing tickets yet, as during boot. Only
         # 401 says anything about the credentials; the rest is "try later".
         if auth_error_status(error) not in (None, 401):
             raise ConfigEntryNotReady(str(error)) from error
         raise ConfigEntryAuthFailed from error
-    except SSLError as error:
+    except SSL_ERRORS as error:
         msg = (
             "Unable to verify proxmox server SSL. Try using 'verify_ssl: false' "
             f"for proxmox instance {host}:{port}"
         )
         raise ConfigEntryNotReady(msg) from error
-    except Timeout as error:
+    except TIMEOUT_ERRORS as error:
         msg = f"Connection to host {host} timed out during setup"
         raise ConfigEntryNotReady(msg) from error
-    except RetryError as error:
+    except CONNECTION_ERRORS as error:
         msg = f"Connection is unreachable to host {host}"
         raise ConfigEntryNotReady(msg) from error
-    except connError as error:
-        msg = f"Connection is unreachable to host {host}"
-        raise ConfigEntryNotReady(msg) from error
-    except ResourceException as error:
+    except ProxmoxAPIError as error:
         raise ConfigEntryNotReady from error
 
-    proxmox = await hass.async_add_executor_job(proxmox_client.get_api_client)
+    proxmox = proxmox_client.get_api_client()
     local_node = await _learn_cluster_hosts(hass, config_entry, proxmox_client, proxmox)
 
     coordinators: dict[
@@ -846,6 +843,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     ha_admin_password = config_entry.data.get(CONF_HA_ADMIN_PASSWORD)
     if ha_admin_user and ha_admin_password:
         candidate_client = ProxmoxClient(
+            hass,
             # The node the primary client ended up on, and the same places
             # to go from there - the configured host may be the one down.
             host=proxmox_client.host,
@@ -855,18 +853,12 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             realm=config_entry.data.get(CONF_HA_ADMIN_REALM, DEFAULT_REALM),
             password=ha_admin_password,
             verify_ssl=verify_ssl,
+            ca_bundle=ca_bundle,
             fallback_hosts=proxmox_client.hosts,
         )
         try:
-            await hass.async_add_executor_job(candidate_client.build_client)
-        except (
-            AuthenticationError,
-            SSLError,
-            Timeout,
-            RetryError,
-            connError,
-            ResourceException,
-        ):
+            await candidate_client.build_client()
+        except (*REQUEST_ERRORS, CABundleError):
             LOGGER.exception(
                 "Unable to authenticate with the optional cluster HA admin "
                 "credentials; the Arm/Disarm HA buttons, the HA managed "
@@ -878,9 +870,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     ha_resources_coordinator = None
     ha_admin_permissions = None
     if proxmox_ha_admin_client is not None:
-        proxmox_ha_admin = await hass.async_add_executor_job(
-            proxmox_ha_admin_client.get_api_client
-        )
+        proxmox_ha_admin = proxmox_ha_admin_client.get_api_client()
         ha_admin_permissions = await async_fetch_permissions(hass, proxmox_ha_admin)
         ha_resources_coordinator = ProxmoxHAResourcesCoordinator(
             hass=hass,
@@ -911,19 +901,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         # update - off the majority of installations.
         try:
             ceph_available = (
-                await hass.async_add_executor_job(
-                    get_api, proxmox_ha_admin, "cluster/ceph/status"
-                )
-                is not None
+                await get_api(proxmox_ha_admin, "cluster/ceph/status") is not None
             )
-        except (
-            AuthenticationError,
-            SSLError,
-            Timeout,
-            RetryError,
-            connError,
-            ResourceException,
-        ):
+        except REQUEST_ERRORS:
             ceph_available = False
             LOGGER.debug("No Ceph cluster found, skipping its sensor")
 
@@ -954,21 +934,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             """Build the coordinators, device and entities of a new resource."""
             try:
                 if api_category is ProxmoxType.Node:
-                    listing = await hass.async_add_executor_job(
-                        get_api, proxmox, "nodes"
-                    )
+                    listing = await get_api(proxmox, "nodes")
                 else:
-                    listing = await hass.async_add_executor_job(
-                        get_api, proxmox, "cluster/resources"
-                    )
-            except (
-                AuthenticationError,
-                SSLError,
-                Timeout,
-                RetryError,
-                connError,
-                ResourceException,
-            ) as error:
+                    listing = await get_api(proxmox, "cluster/resources")
+            except REQUEST_ERRORS as error:
                 LOGGER.warning(
                     "Discovery: could not set up %s %s: %s",
                     api_category,
@@ -1051,13 +1020,12 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         """
         Stop scheduling refreshes once Home Assistant is shutting down.
 
-        Every poll runs in an executor thread and blocks there until the
-        Proxmox API answers or the request times out. A thread cannot be
-        cancelled, so a refresh that starts late holds up shutdown - which is
-        what Home Assistant means by "Integrations should cancel non-critical
-        tasks when receiving the stop event". Shutting the coordinators down
-        stops new polls from being scheduled; one already in flight still
-        finishes, bounded by the client's timeout.
+        A refresh that starts late holds up shutdown until the Proxmox API
+        answers or the request times out - which is what Home Assistant
+        means by "Integrations should cancel non-critical tasks when
+        receiving the stop event". Shutting the coordinators down stops new
+        polls from being scheduled; one already in flight still finishes,
+        bounded by the client's timeout.
         """
         for coordinator in coordinators.values():
             for single in (
@@ -1103,6 +1071,15 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
                 )
 
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
+
+    # Every coordinator got its schedule in the same second; spread them out
+    # so the minute's burst is a few small steps instead of one stall.
+    async_stagger_polling(
+        hass,
+        config_entry,
+        coordinators,
+        skip=frozenset({f"{ProxmoxType.Proxmox}_discovery"}),
+    )
 
     return True
 
@@ -1164,7 +1141,11 @@ def device_info(
         identifier = f"{config_entry.entry_id}_{api_category.upper()}_{resource_id}"
         if coordinator_data is not None:
             connections = usable_mac_connections(
-                hass, config_entry, coordinator_data.mac_addresses, identifier
+                hass,
+                config_entry,
+                coordinator_data.mac_addresses,
+                identifier,
+                name=name,
             )
         url = f"https://{host}:{port}/#v1:0:={api_category}/{resource_id}"
         via_device = (
@@ -1209,7 +1190,11 @@ def device_info(
             model_processor = coordinator_data.model
             proxmox_version = f"Proxmox {coordinator_data.version}"
             connections = usable_mac_connections(
-                hass, config_entry, coordinator_data.mac_addresses, identifier
+                hass,
+                config_entry,
+                coordinator_data.mac_addresses,
+                identifier,
+                name=name,
             )
         url = f"https://{host}:{port}/#v1:0:=node/{node}"
         via_device = None

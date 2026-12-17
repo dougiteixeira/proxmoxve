@@ -1,7 +1,7 @@
 {
   "name": "Proxmox VE Custom",
   "hide_default_branch": false,
-  "homeassistant": "2026.8.0",
+  "homeassistant": "2026.12.1",
   "render_readme": true,
   "content_in_root": false,
   "zip_release": true,

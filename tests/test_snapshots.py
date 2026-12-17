@@ -11,14 +11,13 @@ list always ends with a `current` pseudo entry that is no snapshot.
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import UNDEFINED
-from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom import DOMAIN
 from custom_components.proxmoxve_custom.const import COORDINATORS
 from custom_components.proxmoxve_custom.coordinator import parse_snapshots
 
-from .fake_api import NODE, FakeProxmox
+from .fake_api import NODE, FakeProxmox, api_error
 from .test_setup_full import _setup
 
 
@@ -42,7 +41,7 @@ def test_the_oldest_snapshot_is_the_one_left_behind() -> None:
     """
     Test the oldest date is the earliest snapshot's, whatever order they come in.
 
-    Asked for in #759: a reminder for snapshots that were left
+    Asked for in upstream #759: a reminder for snapshots that were left
     behind and quietly use storage.
     """
     parsed = parse_snapshots(
@@ -115,7 +114,7 @@ async def test_a_refused_snapshot_list_creates_no_sensor_and_no_repair(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test a guest whose snapshot list cannot be read still sets up as before."""
-    fake_api.routes[f"nodes/{NODE}/qemu/101/snapshot"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/qemu/101/snapshot"] = api_error(
         500, "Internal Server Error", "boom"
     )
     await _setup(hass, current_entry)

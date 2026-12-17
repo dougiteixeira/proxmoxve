@@ -4,6 +4,8 @@
 
 Home Assistant ships its own [Proxmox VE integration](https://www.home-assistant.io/integrations/proxmoxve/). This one grew out of it and has a domain of its own since 6.0, `proxmoxve_custom`, so the two can be set up side by side and the fair question is what you get for the extra install. The table is taken from the core integration's source as of **Home Assistant 2026.11** and from this integration's current release; the core integration is being worked on again, so check its documentation if the column looks out of date.
 
+Both talk to Proxmox through the [aioproxmox](https://github.com/CoMPaTech/aioproxmox) library, and Home Assistant keeps one copy of it for every integration. This one asks for 0.2.1 or later and uses the copy Home Assistant brings along; the core integration asks for 0.2.1 since Home Assistant 2026.12.1, so the two share that copy and can be set up side by side. That is why this one needs 2026.12.1 or later. Up to 2026.11 the core integration uses another library.
+
 Everything the core integration reads or does is here as well, so switching does not take anything away; entity ids differ, so automations built on the core integration need pointing at the new ones.
 
 Legend: ✅ available · ➖ not available · text where it differs.
@@ -16,7 +18,7 @@ Legend: ✅ available · ➖ not available · text where it differs.
 | Re-authentication and reconfiguration | ✅ | ✅ |
 | What is tracked | Everything the credentials can see, always | Your selection of nodes, guests and storages — or everything, with **Track everything automatically** ([details](behaviour.md#tracking-everything-automatically)) |
 | New and removed guests picked up at runtime | ✅ | ✅ with automatic tracking |
-| A URL in Host (`https://pve.example.com:8006/`) | Taken as the host name, so the connection fails | Refused on the form with a message to enter the name only ([details](troubleshooting.md#failed-to-connect-or-unknown-error-during-setup)) |
+| A URL in Host (`https://pve.example.com:8006/`) | Taken as the host name, so the connection fails | Refused on the form with a message to enter the name only ([details](troubleshooting.md#failed-to-connect-during-setup)) |
 | Polling interval | 60 seconds, fixed | 30, 45, 60, 90 or 120 seconds ([details](behaviour.md#how-often-it-polls)) |
 | Entity id scheme | Home Assistant's device then name | that, or a prefix and the id before the name ([details](behaviour.md#entity-ids)) |
 | Guest renamed in Proxmox | Name follows at the next restart | Name follows at the next poll ([details](behaviour.md#guests-renamed-in-proxmox)) |

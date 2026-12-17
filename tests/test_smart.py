@@ -2,14 +2,12 @@
 # SPDX-License-Identifier: MIT
 """Tests for reading a disk's SMART attributes."""
 
+import asyncio
 import copy
-import threading
-import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import UNDEFINED
-from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom.const import (
@@ -25,7 +23,7 @@ from custom_components.proxmoxve_custom.coordinator import (
     shared_resources,
 )
 
-from .fake_api import API_ROOT, NODE, Answers, FakeProxmox
+from .fake_api import NODE, Answers, FakeProxmox, api_error
 from .test_setup_full import _setup
 
 # Shaped like the `attributes` list of `nodes/<node>/disks/smart` for an ATA
@@ -192,12 +190,6 @@ def test_text_without_any_known_label() -> None:
 SMART_SDA = f"nodes/{NODE}/disks/smart?disk=/dev/sda"
 
 
-def _path_of(resource: Any) -> str:
-    """Return the path a request goes to, as the fake keys its routes."""
-    url = resource._store["base_url"]  # noqa: SLF001
-    return url.split(API_ROOT, 1)[1] if API_ROOT in url else url
-
-
 def _temperature(log: dict, celsius: int) -> dict:
     """Return the SMART log with another temperature."""
     log = copy.deepcopy(log)
@@ -243,7 +235,7 @@ async def test_a_smart_log_that_failed_is_asked_for_again(
     """Test a failed read is not kept for five minutes, but asked again next poll."""
     log = fake_api.routes[SMART_SDA]
     fake_api.routes[SMART_SDA] = Answers(
-        ResourceException(500, "Internal Server Error", "smartctl failed"), log
+        api_error(500, "Internal Server Error", "smartctl failed"), log
     )
     await _setup(hass, current_entry)
     (disk,) = current_entry.runtime_data[COORDINATORS][f"{ProxmoxType.Disk}_{NODE}"]
@@ -260,23 +252,22 @@ class _CountingSmart(FakeProxmox):
     def __init__(self) -> None:
         """Start with no read in flight."""
         super().__init__()
-        self._count_lock = threading.Lock()
         self.in_flight = 0
         self.most_in_flight = 0
 
-    def request(self, resource: Any, method: str, *args: Any, **kwargs: Any) -> Any:
+    async def request(
+        self, proxmox: Any, method: str, path: str, *args: Any, **kwargs: Any
+    ) -> Any:
         """Answer as the fake does, a little later for a SMART read."""
-        if "/disks/smart" not in _path_of(resource):
-            return super().request(resource, method, *args, **kwargs)
-        with self._count_lock:
-            self.in_flight += 1
-            self.most_in_flight = max(self.most_in_flight, self.in_flight)
+        if "/disks/smart" not in path:
+            return await super().request(proxmox, method, path, *args, **kwargs)
+        self.in_flight += 1
+        self.most_in_flight = max(self.most_in_flight, self.in_flight)
         try:
-            time.sleep(0.05)
-            return super().request(resource, method, *args, **kwargs)
+            await asyncio.sleep(0.01)
+            return await super().request(proxmox, method, path, *args, **kwargs)
         finally:
-            with self._count_lock:
-                self.in_flight -= 1
+            self.in_flight -= 1
 
 
 async def test_the_drives_of_a_node_are_read_three_at_a_time(
@@ -285,19 +276,19 @@ async def test_the_drives_of_a_node_are_read_three_at_a_time(
     """Test setup asks the drives side by side, but no more than three at once."""
     fake = _CountingSmart()
     disk_list = fake.routes[f"nodes/{NODE}/disks/list"]
-    for letter in "bcdef":
+    for number in range(2, 7):
         disk_list.append(
             disk_list[0]
             | {
-                "devpath": f"/dev/sd{letter}",
-                "by_id_link": f"/dev/disk/by-id/ata-SAMSUNG_SSD_S12{letter}",
-                "serial": f"S12{letter}",
-                "wwn": f"0x5002538e400000{ord(letter):02x}",
+                "devpath": f"/dev/sd{'abcdefg'[number - 1]}",
+                "by_id_link": f"/dev/disk/by-id/ata-SAMSUNG_SSD_S12{number}",
+                "serial": f"S12{number}",
+                "wwn": f"0x5002538e4000000{number}",
             }
         )
-        fake.routes[f"nodes/{NODE}/disks/smart?disk=/dev/sd{letter}"] = fake.routes[
-            SMART_SDA
-        ]
+        fake.routes[f"nodes/{NODE}/disks/smart?disk=/dev/sd{'abcdefg'[number - 1]}"] = (
+            fake.routes[SMART_SDA]
+        )
 
     with fake.patched():
         await _setup(hass, current_entry)

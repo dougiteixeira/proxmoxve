@@ -21,9 +21,9 @@ logger:
 ```
 </details>
 
-## "Failed to connect" or "Unknown error" during setup
+## "Failed to connect" during setup
 
-**Host** takes the node's name or address only: `pve.example.com` or `192.0.2.10`, not `https://pve.example.com:8006/`. A URL is refused on the form; the port goes into **Port**. A host that cannot be resolved or refuses the connection is reported as "Failed to connect"; up to 6.0.3 it was "Unknown error". With an API token, up to 6.0.5, every failure here - the host, the certificate, a wrong secret - was "Unknown error"; the form now names it.
+**Host** takes the node's name or address only: `pve.example.com` or `192.0.2.10`, not `https://pve.example.com:8006/`. A URL is refused on the form; the port goes into **Port**.
 
 Behind a reverse proxy (Traefik, nginx and the like) the port is the proxy's, usually 443, not 8006. To see whether Home Assistant reaches the API at all, run this from the Home Assistant host with your own name and port:
 
@@ -32,6 +32,18 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://<host>:<port>/api2/json/versio
 ```
 
 `401` means the API answers and only wants credentials, which is what the integration expects. A hang, a connection error or any other code points at the address, the port or the proxy.
+
+## "Could not verify the SSL certificate"
+
+Proxmox signs every node's certificate with the cluster's own CA, which no public list knows. Three ways out, from safest to least safe:
+
+1. Install the cluster's CA — `/etc/pve/pve-root-ca.pem` on any node — in Home Assistant's operating system store. On Home Assistant OS the [Additional CA](https://github.com/Athozs/hass-additional-ca) integration does this; the integration trusts that store alongside the public list.
+2. Put the same file somewhere Home Assistant can read it, for example `/config/pve-root-ca.pem`, and enter that path as **CA bundle for a private CA** on the host form (also in the options under *Change host authentication information*). The file is read when the integration starts; a path that cannot be read stops setup with a message rather than retrying.
+3. Turn **Verify SSL certificate** off. The connection is still encrypted, but the node's identity is not checked.
+
+The CA Proxmox generates at install time carries no keyUsage extension, which Python's strict certificate checks (on by default since 3.13) refuse regardless of trust. The integration turns those profile checks off for its own connections; the chain and the hostname are still verified.
+
+With a fallback to another cluster node (see [Behaviour](behaviour.md)), that node's certificate has to be valid for the name or address it is reached on as well. Configure the host by its full name, and the other nodes are tried as `<node>.<your domain>` first.
 
 ## "Everything is 0" or a node that cannot be read
 

@@ -9,8 +9,8 @@ the node coordinators, disks, pools, buttons and the update entity were
 never actually exercised there.
 """
 
+import asyncio
 import copy
-import threading
 from typing import Any
 
 import pytest
@@ -21,7 +21,6 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom import DOMAIN
@@ -36,7 +35,7 @@ from custom_components.proxmoxve_custom.const import (
 )
 
 from .const import CURRENT_ENTRY_DATA, CURRENT_ENTRY_VERSION
-from .fake_api import API_ROOT, NODE, FakeProxmox, lxc_status
+from .fake_api import NODE, FakeProxmox, api_error, lxc_status
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -199,7 +198,7 @@ async def test_no_update_read_privilege_means_no_update_entity_and_no_repair(
     fake_api.routes["access/permissions"] = {
         "/": {"VM.Audit": 1, "Datastore.Audit": 1},
     }
-    fake_api.routes[f"nodes/{NODE}/apt/update"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/apt/update"] = api_error(
         403, "Permission check failed", "(/nodes/pve, [Sys.Audit, Sys.Modify])"
     )
 
@@ -246,7 +245,7 @@ async def test_unknown_permissions_still_create_the_update_entity(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test not being able to read the privileges gates nothing."""
-    fake_api.routes["access/permissions"] = ResourceException(
+    fake_api.routes["access/permissions"] = api_error(
         403, "Permission check failed", ""
     )
 
@@ -425,18 +424,22 @@ class _SlowFirstNode(FakeProxmox):
     def __init__(self) -> None:
         """Start with the second node not asked yet."""
         super().__init__()
-        self.second_node_asked = threading.Event()
+        self.second_node_asked = asyncio.Event()
         self.overlapped = False
 
-    def request(self, resource: Any, method: str, *args: Any, **kwargs: Any) -> Any:
+    async def request(
+        self, proxmox: Any, method: str, path: str, *args: Any, **kwargs: Any
+    ) -> Any:
         """Answer as the fake does; hold the first node's SMART read for the second node."""
-        url = resource._store["base_url"]  # noqa: SLF001
-        path = url.split(API_ROOT, 1)[1] if API_ROOT in url else url
         if path == "nodes/pve2/disks/list":
             self.second_node_asked.set()
         if path == f"nodes/{NODE}/disks/smart?disk=/dev/sda":
-            self.overlapped = self.second_node_asked.wait(2)
-        return super().request(resource, method, *args, **kwargs)
+            try:
+                await asyncio.wait_for(self.second_node_asked.wait(), 2)
+                self.overlapped = True
+            except TimeoutError:
+                pass
+        return await super().request(proxmox, method, path, *args, **kwargs)
 
 
 async def test_the_nodes_are_set_up_side_by_side(hass: HomeAssistant) -> None:
