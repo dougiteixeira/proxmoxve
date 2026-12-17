@@ -25,9 +25,9 @@ from requests.exceptions import (
     ConnectionError as connError,
 )
 from requests.exceptions import (
-    ConnectTimeout,
     RetryError,
     SSLError,
+    Timeout,
 )
 
 from .api import get_api
@@ -70,7 +70,7 @@ async def async_fetch_permissions(
     except (
         AuthenticationError,
         SSLError,
-        ConnectTimeout,
+        Timeout,
         RetryError,
         connError,
         ResourceException,

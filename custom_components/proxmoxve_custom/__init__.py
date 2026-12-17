@@ -34,10 +34,10 @@ from requests.exceptions import (
     ConnectionError as connError,
 )
 from requests.exceptions import (
-    ConnectTimeout,
     RequestException,
     RetryError,
     SSLError,
+    Timeout,
 )
 from urllib3.exceptions import InsecureRequestWarning
 
@@ -162,7 +162,8 @@ async def _get_api_or_retry_setup(
     what asks for the retry. build_client already translates these exceptions,
     but it only reaches the network when authenticating with a password; with
     an API token it constructs the client offline, so the first call to fail is
-    this one.
+    this one. A host that takes the connection and does not answer in time
+    raises ReadTimeout, which is a Timeout but no ConnectionError.
     """
     try:
         return await hass.async_add_executor_job(get_api, proxmox, api_path)
@@ -170,7 +171,7 @@ async def _get_api_or_retry_setup(
         raise ConfigEntryAuthFailed from error
     except (
         SSLError,
-        ConnectTimeout,
+        Timeout,
         RetryError,
         connError,
         ResourceException,
@@ -685,7 +686,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             f"for proxmox instance {host}:{port}"
         )
         raise ConfigEntryNotReady(msg) from error
-    except ConnectTimeout as error:
+    except Timeout as error:
         msg = f"Connection to host {host} timed out during setup"
         raise ConfigEntryNotReady(msg) from error
     except RetryError as error:
@@ -820,7 +821,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         except (
             AuthenticationError,
             SSLError,
-            ConnectTimeout,
+            Timeout,
             RetryError,
             connError,
             ResourceException,
@@ -877,7 +878,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         except (
             AuthenticationError,
             SSLError,
-            ConnectTimeout,
+            Timeout,
             RetryError,
             connError,
             ResourceException,
@@ -922,7 +923,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             except (
                 AuthenticationError,
                 SSLError,
-                ConnectTimeout,
+                Timeout,
                 RetryError,
                 connError,
                 ResourceException,
