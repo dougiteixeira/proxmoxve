@@ -654,6 +654,7 @@ class FakeProxmox:
         timeout: float | None = None,  # noqa: ASYNC109 - the library's own
         *,
         base_url: str | None = None,
+        credentials: bool = True,
     ) -> Any:
         """
         Answer one request the way the real API would, or refuse it.
@@ -662,6 +663,8 @@ class FakeProxmox:
         a host whether it is there; the fake answers either way. `base_url`
         comes with a probe of another host: the library asks it by its own
         address and stays where it is, so the answer is that host's.
+        `credentials` is False for that probe from aioproxmox 0.2.2 on; the
+        fake sends none either way.
 
         What it raises is turned into what the library's own single
         attempt raises: aiohttp errors become ProxmoxConnectionError and
@@ -696,6 +699,10 @@ class FakeProxmox:
             raise TimeoutError
         if host in self.ssl_rejecting_hosts:
             raise ssl_rejection(host)
+        if method == "GET" and path == "access/ticket":
+            # The probe from aioproxmox 0.2.2 on: Proxmox answers it to
+            # anyone, with `{"data": null}`. Not a read of the integration.
+            return None
         self.calls.append((method, path, json_data, params))
         if method != "GET":
             if self.post_error is not None:
