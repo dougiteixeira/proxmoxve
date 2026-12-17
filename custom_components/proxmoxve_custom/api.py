@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Handle API for Proxmox VE."""
 
+import contextlib
 import re
+import socket
 import threading
 from collections.abc import Iterable
 from typing import Any
@@ -31,6 +33,13 @@ from .const import (
 
 AUTH_STATUS_PATTERN = re.compile(r"code: (\d+)")
 API_TIMEOUT = 30
+
+# How long the lookup that only saves a second attempt may take (seconds).
+RESOLVE_TIMEOUT = 3
+
+# One such lookup at a time, over all clients. A lookup cannot be cancelled, so
+# one that hangs keeps its thread; the slot keeps others from piling up behind it.
+_LOOKUP_SLOT = threading.Lock()
 
 
 def auth_error_status(error: BaseException) -> int | None:
@@ -134,6 +143,9 @@ class ProxmoxClient:
         With a password the login is the first request, so that is where a
         host that is down shows itself - before the read is ever made.
         """
+        # Looked up before the request, not after it: a name that has moved
+        # on by the time the request gives up says nothing about where it went.
+        tried = self._addresses(self.host) if len(self._hosts) > 1 else set()
         try:
             proxmox = self._build(self.host)
             if len(self._hosts) > 1 or token_name_only(self._token_name):
@@ -149,7 +161,11 @@ class ProxmoxClient:
             # would turn one 401 into as many logins as the cluster is big.
             LOGGER.debug("Configured host %s did not answer: %s", self.host, error)
             # The request above is the proof; there is nothing to ask again.
-            if not self.failover(self.generation, verify_current=False):
+            if not self.failover(
+                self.generation,
+                verify_current=False,
+                dead=tried if isinstance(error, ConnectTimeout) else (),
+            ):
                 raise
             return
         self._proxmox = proxmox
@@ -237,9 +253,9 @@ class ProxmoxClient:
             kept.append(current_host)
         self._hosts, self._host_index = kept, kept.index(current_host)
 
-    def _answers(self) -> bool:
+    def _no_answer(self) -> Exception | None:
         """
-        Return whether the host in use answers `version`.
+        Return why the host in use does not answer `version`, None if it does.
 
         The one read every credential may make, and one the host
         answers itself instead of forwarding it to another node - which
@@ -256,10 +272,52 @@ class ProxmoxClient:
             LOGGER.debug("Host %s answered %s; it is there", self.host, error)
         except (AuthenticationError, RequestException) as error:
             LOGGER.debug("Host %s did not answer: %s", self.host, error)
-            return False
-        return True
+            return error
+        return None
 
-    def failover(self, generation: int, *, verify_current: bool = True) -> bool:
+    def _addresses(self, host: str) -> set[str]:
+        """
+        Return the addresses a host leads to, none if it cannot be resolved.
+
+        `getaddrinfo` takes no timeout, and with a DNS server that is down it
+        can block for longer than the request this is meant to save. So it
+        runs aside, and a lookup that takes too long counts as no answer:
+        the host is then tried like any other.
+        """
+        found: list[str] = []
+
+        def look_up() -> None:
+            # Nothing resolved is a valid outcome, the caller sees no address.
+            try:
+                with contextlib.suppress(OSError, UnicodeError):
+                    entries = socket.getaddrinfo(
+                        host, self._port, type=socket.SOCK_STREAM
+                    )
+                    found.extend([entry[4][0] for entry in entries])
+            finally:
+                _LOOKUP_SLOT.release()
+
+        if not _LOOKUP_SLOT.acquire(timeout=RESOLVE_TIMEOUT):
+            return set()
+        thread = threading.Thread(
+            target=look_up, name="proxmoxve_custom lookup", daemon=True
+        )
+        try:
+            thread.start()
+        except RuntimeError:
+            # No thread to be had, so the lookup that would free the slot never ran.
+            _LOOKUP_SLOT.release()
+            return set()
+        thread.join(RESOLVE_TIMEOUT)
+        return set(found)
+
+    def failover(
+        self,
+        generation: int,
+        *,
+        verify_current: bool = True,
+        dead: Iterable[str] = (),
+    ) -> bool:
         """
         Move to the next node that answers, once the current one stopped.
 
@@ -287,6 +345,13 @@ class ProxmoxClient:
         the setup read found the host unreachable a moment ago, and asking
         it again would only wait out a second timeout.
 
+        `cluster/status` lists the host in use as well, by its address. A
+        candidate that leads nowhere but to `dead`, the addresses that just
+        timed out, is passed over for the same reason. Only a connect timeout
+        fills it: that one is raised after every address of a name was tried.
+        Any other failure may have come from one address of several, or from
+        the name alone - a certificate, a lookup - so nothing is left out.
+
         Returns True when a working host is in place (this call's or an
         earlier one's), False when the host is fine or none of the others
         answered.
@@ -296,15 +361,23 @@ class ProxmoxClient:
                 return True
             if len(self._hosts) < 2:
                 return False
-            if verify_current and self._answers():
-                LOGGER.debug(
-                    "%s still answers; leaving the read to fail on its own",
-                    self.host,
-                )
-                return False
+            if verify_current:
+                tried = self._addresses(self.host)
+                error = self._no_answer()
+                if error is None:
+                    LOGGER.debug(
+                        "%s still answers; leaving the read to fail on its own",
+                        self.host,
+                    )
+                    return False
+                dead = tried if isinstance(error, ConnectTimeout) else ()
+            dead = set(dead)
             for offset in range(1, len(self._hosts)):
                 index = (self._host_index + offset) % len(self._hosts)
                 host = self._hosts[index]
+                if dead and (found := self._addresses(host)) and found <= dead:
+                    LOGGER.debug("Fallback host %s is %s; not tried", host, self.host)
+                    continue
                 proxmox = None
                 try:
                     proxmox = self._build(host)

@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Tests for moving to another node of the cluster when the configured one is gone."""
 
+import socket
+import threading
+import time
+from contextlib import AbstractContextManager
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -12,7 +16,14 @@ from proxmoxer import AuthenticationError
 from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
 from requests.exceptions import ConnectionError as RequestsConnectionError
+from requests.exceptions import (
+    ConnectTimeout,
+    ReadTimeout,
+    RequestException,
+    SSLError,
+)
 
+from custom_components.proxmoxve_custom import api
 from custom_components.proxmoxve_custom.api import ProxmoxClient
 from custom_components.proxmoxve_custom.const import (
     CONF_CLUSTER_HOSTS,
@@ -27,6 +38,7 @@ from .fake_api import NODE, Answers, FakeProxmox
 
 CONFIGURED = "192.168.10.101"
 LEARNED = ("192.0.2.10", "192.0.2.11")
+NAME = "pve.example.com"
 
 
 def _dead_host(client: ProxmoxClient) -> None:
@@ -588,3 +600,244 @@ async def test_a_node_that_is_off_is_left_alone_from_the_first_refresh(
     # The node listing is cluster-wide and answered by the host itself;
     # everything addressed to the node that is off was skipped.
     assert not [path for path in fake_api.paths() if path.startswith(f"nodes/{NODE}/")]
+
+
+def _resolver(names: dict[str, list[str]]) -> AbstractContextManager:
+    """Return a getaddrinfo that knows `names`, and every address as itself."""
+
+    def getaddrinfo(host: str, port: int | None, *_: object, **__: object) -> list:
+        if host in names:
+            addresses = names[host]
+        elif host.replace(".", "").isdigit():
+            addresses = [host]
+        else:
+            raise socket.gaierror(socket.EAI_NONAME, "name not known")
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port))
+            for address in addresses
+        ]
+
+    return patch(
+        "custom_components.proxmoxve_custom.api.socket.getaddrinfo",
+        side_effect=getaddrinfo,
+    )
+
+
+@pytest.mark.parametrize(
+    ("failure", "names", "fallbacks", "asked"),
+    [
+        # A standalone server: its own address is all there is to learn.
+        (ConnectTimeout, {NAME: [LEARNED[0]]}, LEARNED[:1], [NAME]),
+        # A cluster: the other node is still tried, without the wait before it.
+        (ConnectTimeout, {NAME: [LEARNED[0]]}, LEARNED, [NAME, LEARNED[1]]),
+        # Connecting timed out on every address of the name.
+        (ConnectTimeout, {NAME: list(LEARNED)}, LEARNED, [NAME]),
+        # The name is all that is broken; the address may well answer.
+        (RequestsConnectionError, {}, LEARNED[:1], [NAME, LEARNED[0]]),
+        # The name leads to another interface, or to a proxy in front.
+        (ConnectTimeout, {NAME: [CONFIGURED]}, LEARNED[:1], [NAME, LEARNED[0]]),
+        # The certificate may be good for the address and not for the name.
+        (SSLError, {NAME: [LEARNED[0]]}, LEARNED[:1], [NAME, LEARNED[0]]),
+    ],
+    ids=[
+        "standalone",
+        "cluster",
+        "every-address",
+        "name-not-resolved",
+        "other-address",
+        "certificate",
+    ],
+)
+async def test_a_start_does_not_wait_for_the_same_address_twice(
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    *,
+    failure: type[RequestException],
+    names: dict[str, list[str]],
+    fallbacks: tuple[str, ...],
+    asked: list[str],
+) -> None:
+    """
+    Test an address the configured name leads to is not tried a second time.
+
+    `cluster/status` lists the configured host too, by its address. Where
+    the entry has its name, that address looked like another node, so a
+    start while the server was off waited out the connect timeout twice for
+    one and the same machine. Any other failure proves less than that, and
+    the address is tried as before.
+    """
+    hass.config_entries.async_update_entry(
+        current_entry,
+        data={
+            **current_entry.data,
+            CONF_HOST: NAME,
+            CONF_TOKEN_NAME: "homeassistant",
+            CONF_CLUSTER_HOSTS: list(fallbacks),
+        },
+    )
+    fake_api.dead_hosts.update({NAME, *LEARNED})
+    fake_api.dead_error = failure
+
+    with _resolver(names):
+        await hass.config_entries.async_setup(current_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert current_entry.state is ConfigEntryState.SETUP_RETRY
+    assert fake_api.hosts_seen == asked
+    # Only passed over for now, not forgotten.
+    assert current_entry.data[CONF_CLUSTER_HOSTS] == list(fallbacks)
+
+
+def _built_by_name(
+    names: dict[str, list[str]], failure: Exception, *, moves_to: str | None = None
+) -> list[str]:
+    """
+    Build a client for `NAME`, which fails, and return the hosts it asked.
+
+    With `moves_to` the name leads to that address by the time it fails.
+    """
+    client = ProxmoxClient(
+        host=NAME,
+        user="homeassistant",
+        password="secret",  # noqa: S106 - invented
+        token_name="homeassistant",  # noqa: S106 - not a secret
+        realm="pve",
+        verify_ssl=False,
+        fallback_hosts=LEARNED,
+    )
+    asked: list[str] = []
+
+    def build(host: str) -> MagicMock:
+        def version() -> dict[str, str]:
+            asked.append(host)
+            if host != NAME:
+                return {"version": "9.1"}
+            if moves_to is not None:
+                names[NAME] = [moves_to]
+            raise failure
+
+        api = MagicMock(name=host)
+        api.version.get.side_effect = version
+        return api
+
+    with _resolver(names), patch.object(client, "_build", side_effect=build):
+        client.build_client()
+
+    assert client.host == asked[-1]
+    return asked
+
+
+def test_a_lookup_that_hangs_does_not_hold_up_the_fallback() -> None:
+    """Test a DNS server that is down costs a moment, and leaves every host in."""
+    client = _client()
+    client.learn_hosts(LEARNED)
+    client._proxmox = MagicMock()  # noqa: SLF001
+    client._proxmox.version.get.side_effect = ConnectTimeout("silent")  # noqa: SLF001
+    release = threading.Event()
+
+    def getaddrinfo(*_: object, **__: object) -> list:
+        release.wait(10)
+        return []
+
+    try:
+        with (
+            patch(
+                "custom_components.proxmoxve_custom.api.socket.getaddrinfo",
+                side_effect=getaddrinfo,
+            ),
+            patch("custom_components.proxmoxve_custom.api.RESOLVE_TIMEOUT", 0.05),
+            patch.object(client, "_build", return_value=MagicMock()),
+        ):
+            started = time.monotonic()
+            assert client.failover(client.generation) is True
+            assert time.monotonic() - started < 5
+    finally:
+        release.set()
+
+    assert client.host == LEARNED[0]
+
+
+def test_lookups_that_hang_do_not_pile_up() -> None:
+    """Test a hanging lookup is the only one, also for another client."""
+    release = threading.Event()
+    started: list[str] = []
+
+    def getaddrinfo(host: str, *_: object, **__: object) -> list:
+        started.append(host)
+        release.wait(10)
+        return []
+
+    try:
+        with (
+            patch(
+                "custom_components.proxmoxve_custom.api.socket.getaddrinfo",
+                side_effect=getaddrinfo,
+            ),
+            patch("custom_components.proxmoxve_custom.api.RESOLVE_TIMEOUT", 0.05),
+        ):
+            for client in (_client(), _client()):
+                for _ in range(3):
+                    assert client._addresses(NAME) == set()  # noqa: SLF001
+            assert started == [NAME]
+    finally:
+        release.set()
+
+    # The slot is free again once the lookup came back.
+    assert api._LOOKUP_SLOT.acquire(timeout=5)  # noqa: SLF001
+    api._LOOKUP_SLOT.release()  # noqa: SLF001
+
+
+def test_a_lookup_without_a_thread_frees_the_slot() -> None:
+    """Test a thread that cannot start leaves the next lookup its turn."""
+    with patch.object(threading.Thread, "start", side_effect=RuntimeError("no thread")):
+        assert _client()._addresses(NAME) == set()  # noqa: SLF001
+
+    assert api._LOOKUP_SLOT.acquire(blocking=False)  # noqa: SLF001
+    api._LOOKUP_SLOT.release()  # noqa: SLF001
+
+
+def test_a_silent_address_says_nothing_about_the_others() -> None:
+    """
+    Test a read timeout does not rule out the addresses of a name.
+
+    One address took the connection and went silent. The others were never
+    asked, and nothing says which one it was.
+    """
+    names = {NAME: list(LEARNED)}
+
+    assert _built_by_name(names, ReadTimeout("silent")) == [NAME, LEARNED[0]]
+
+
+def test_a_name_that_moved_while_it_was_tried_is_no_reason_to_skip() -> None:
+    """
+    Test the addresses compared are those from before the request.
+
+    The name led to an address that timed out, and by then leads to another
+    one. That other address has not been tried, and may well answer.
+    """
+    names = {NAME: [CONFIGURED]}
+
+    assert _built_by_name(names, ConnectTimeout("timed out"), moves_to=LEARNED[0]) == [
+        NAME,
+        LEARNED[0],
+    ]
+
+
+def test_the_name_of_the_address_that_stopped_is_passed_over() -> None:
+    """Test it holds the other way round, from a node's address to the name."""
+    client = _client()
+    client.learn_hosts([NAME, LEARNED[0]])
+    _dead_host(client)
+    client.get_api_client().version.get.side_effect = ConnectTimeout("timed out")
+
+    with (
+        _resolver({NAME: [CONFIGURED]}),
+        patch.object(
+            client, "_build", side_effect=lambda host: MagicMock(name=host)
+        ) as build,
+    ):
+        assert client.failover(client.generation) is True
+
+    assert client.host == LEARNED[0]
+    assert [call.args[0] for call in build.call_args_list] == [LEARNED[0]]
