@@ -17,7 +17,7 @@ import dataclasses
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
-from aioproxmox.exceptions import ProxmoxAPIError
+from aioproxmox.exceptions import ProxmoxAPIError, ProxmoxAuthError
 from homeassistant.const import (
     ATTR_AREA_ID,
     ATTR_DEVICE_ID,
@@ -335,9 +335,10 @@ async def _async_start(
     proxmox = plan.entry.runtime_data[PROXMOX_CLIENT].get_api_client()
     try:
         upid = await post_api(proxmox, f"nodes/{node}/vzdump", **params)
-    except ProxmoxAPIError as error:
+    except (ProxmoxAPIError, ProxmoxAuthError) as error:
         # 403 names the missing privilege in its message - VM.Backup on the
-        # guest, or Datastore.AllocateSpace on the storage. Pass it on.
+        # guest, or Datastore.AllocateSpace on the storage. Pass it on. A
+        # token or password refused on the way is a refusal as well.
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key="backup_refused",

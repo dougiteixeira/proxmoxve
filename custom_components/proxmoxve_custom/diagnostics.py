@@ -15,7 +15,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .api import get_api
+from .api import REQUEST_ERRORS, get_api
 from .const import (
     CONF_CLUSTER_HOSTS,
     CONF_DISKS_ENABLE,
@@ -54,8 +54,15 @@ def _exclude_registry_cache(attribute: Attribute, _value: Any) -> bool:
     return attribute.name != "_cache"
 
 
-def _error_info(error: ProxmoxAPIError) -> dict[str, str]:
-    """Turn an API error into a JSON-serializable error dict."""
+def _error_info(error: BaseException) -> dict[str, str]:
+    """
+    Turn a failed read into a JSON-serializable error dict.
+
+    A refused login or a connection error names the host's URL, which the
+    download redacts everywhere else; only its kind goes in.
+    """
+    if not isinstance(error, ProxmoxAPIError):
+        return {"error": type(error).__name__}
     if error.status == 403:
         return {"error": "403 Forbidden: Permission check failed"}
     return {"error": str(error)}
@@ -72,14 +79,14 @@ async def async_get_api_data_diagnostics(
     resources: dict[str, Any] = {}
     try:
         resources = await get_api(proxmox, "cluster/resources")
-    except ProxmoxAPIError as error:
+    except REQUEST_ERRORS as error:
         resources = _error_info(error)
 
     nodes: dict[str, Any] = {}
     nodes_api = None
     try:
         nodes_api = await get_api(proxmox, "nodes")
-    except ProxmoxAPIError as error:
+    except REQUEST_ERRORS as error:
         nodes["error"] = _error_info(error)["error"]
 
     for node in nodes_api if nodes_api is not None else []:
@@ -96,11 +103,11 @@ async def async_get_api_data_diagnostics(
                     ] = await get_api(
                         proxmox, f"nodes/{node['node']}/qemu/{qemu['vmid']}/snapshot"
                     )
-                except ProxmoxAPIError as error:
+                except REQUEST_ERRORS as error:
                     nodes[node["node"]]["qemu"][qemu["vmid"]]["backups"] = _error_info(
                         error
                     )
-        except ProxmoxAPIError as error:
+        except REQUEST_ERRORS as error:
             nodes[node["node"]]["qemu"] = _error_info(error)
 
         try:
@@ -112,39 +119,39 @@ async def async_get_api_data_diagnostics(
                     nodes[node["node"]]["lxc"][lxc["vmid"]]["backups"] = await get_api(
                         proxmox, f"nodes/{node['node']}/lxc/{lxc['vmid']}/snapshot"
                     )
-                except ProxmoxAPIError as error:
+                except REQUEST_ERRORS as error:
                     nodes[node["node"]]["lxc"][lxc["vmid"]]["backups"] = _error_info(
                         error
                     )
-        except ProxmoxAPIError as error:
+        except REQUEST_ERRORS as error:
             nodes[node["node"]]["lxc"] = _error_info(error)
 
         try:
             nodes[node["node"]]["storage"] = await get_api(
                 proxmox, f"nodes/{node['node']}/storage"
             )
-        except ProxmoxAPIError as error:
+        except REQUEST_ERRORS as error:
             nodes[node["node"]]["storage"] = _error_info(error)
 
         try:
             nodes[node["node"]]["zfs"] = await get_api(
                 proxmox, f"nodes/{node['node']}/disks/zfs"
             )
-        except ProxmoxAPIError as error:
+        except REQUEST_ERRORS as error:
             nodes[node["node"]]["zfs"] = _error_info(error)
 
         try:
             nodes[node["node"]]["updates"] = await get_api(
                 proxmox, f"nodes/{node['node']}/apt/update"
             )
-        except ProxmoxAPIError as error:
+        except REQUEST_ERRORS as error:
             nodes[node["node"]]["updates"] = _error_info(error)
 
         try:
             nodes[node["node"]]["versions"] = await get_api(
                 proxmox, f"nodes/{node['node']}/apt/versions"
             )
-        except ProxmoxAPIError as error:
+        except REQUEST_ERRORS as error:
             nodes[node["node"]]["versions"] = _error_info(error)
 
         nodes[node["node"]]["disks"] = {}
@@ -158,7 +165,7 @@ async def async_get_api_data_diagnostics(
                             proxmox,
                             f"nodes/{node['node']}/disks/smart/?disk={disk['devpath']}",
                         )
-                    except ProxmoxAPIError:
+                    except REQUEST_ERRORS:
                         disk_attributes = None
 
                     nodes[node["node"]]["disks"][disk["devpath"]] = {
@@ -166,7 +173,7 @@ async def async_get_api_data_diagnostics(
                         "smart": disk_attributes,
                     }
 
-            except ProxmoxAPIError as error:
+            except REQUEST_ERRORS as error:
                 nodes[node["node"]]["disks"] = _error_info(error)
         else:
             nodes[node["node"]]["disks"]["info"] = (

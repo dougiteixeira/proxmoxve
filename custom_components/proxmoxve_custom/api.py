@@ -401,8 +401,13 @@ def permission_check_from(error: ProxmoxAPIError) -> str | None:
     if match is None:
         return None
     path = match.group(1).strip()
-    # Proxmox lists alternatives as `VM.PowerMgmt|VM.Audit`.
-    privileges = [name.strip() for name in match.group(2).split("|") if name.strip()]
+    # Proxmox lists alternatives as `VM.PowerMgmt|VM.Audit`, and several
+    # privileges in brackets: `[Sys.Audit, Sys.Modify]`.
+    privileges = [
+        name.strip()
+        for name in re.split(r"[,|]", match.group(2).strip().strip("[]"))
+        if name.strip()
+    ]
     quoted = ",".join(f"'{name}'" for name in privileges)
     return f"['perm','{path}',[{quoted}]]"
 

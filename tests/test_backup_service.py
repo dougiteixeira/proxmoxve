@@ -3,6 +3,7 @@
 """Tests for starting a backup from Home Assistant, and seeing it run."""
 
 import pytest
+from aioproxmox.exceptions import ProxmoxAuthError
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -197,6 +198,19 @@ async def test_a_refusal_by_proxmox_reaches_the_caller(
     )
 
     with pytest.raises(HomeAssistantError, match=r"VM\.Backup"):
+        await hass.services.async_call(
+            DOMAIN, SERVICE_BACKUP, {"node": NODE, "vmid": [101]}, blocking=True
+        )
+
+
+async def test_a_refused_login_reaches_the_caller_as_a_refusal(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test a token or password refused on the way is a translated error too."""
+    await _setup(hass, current_entry)
+    fake_api.post_error = ProxmoxAuthError("Couldn't authenticate: Code 401")
+
+    with pytest.raises(HomeAssistantError, match="refused to start the backup"):
         await hass.services.async_call(
             DOMAIN, SERVICE_BACKUP, {"node": NODE, "vmid": [101]}, blocking=True
         )

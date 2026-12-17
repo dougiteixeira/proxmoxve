@@ -294,6 +294,18 @@ async def test_post_api_command_refused_raises_a_repair(hass: HomeAssistant) -> 
             "Permission check failed (/vms/100, VM.Snapshot)",
             "['perm','/vms/100',['VM.Snapshot']]",
         ),
+        (
+            "Permission check failed (/vms/101, [VM.Backup])",
+            "['perm','/vms/101',['VM.Backup']]",
+        ),
+        (
+            "Permission check failed (/nodes/pve, [Sys.Audit, Sys.Modify])",
+            "['perm','/nodes/pve',['Sys.Audit','Sys.Modify']]",
+        ),
+        (
+            "Permission check failed (/vms/100, VM.PowerMgmt|VM.Audit)",
+            "['perm','/vms/100',['VM.PowerMgmt','VM.Audit']]",
+        ),
         ("Forbidden", None),
     ],
 )
