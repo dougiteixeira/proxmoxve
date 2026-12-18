@@ -119,9 +119,9 @@ from .issues import (
 )
 from .permissions import (
     Permissions,
-    ProxmoxPrivilege,
     async_fetch_permissions,
     is_granted,
+    update_privileges,
 )
 from .services import async_register_services
 from .stagger import async_stagger_polling
@@ -258,12 +258,16 @@ async def _async_setup_node(  # noqa: PLR0917
     await coordinator_node.async_refresh()
     coordinators[f"{ProxmoxType.Node}_{node}"] = coordinator_node
 
+    # Which privilege reads the pending updates depends on the node's
+    # version, which its first refresh has just read.
+    update_reads = update_privileges(
+        shared_resources(hass, config_entry).node_versions.get(node)
+    )
     if not config_entry.options.get(CONF_UPDATES_ENABLE, True):
         LOGGER.debug("Node %s: package updates switched off in the options", node)
-    elif (
-        permissions is None
-        or is_granted(permissions, f"/nodes/{node}", ProxmoxPrivilege.SYS_AUDIT)
-        or is_granted(permissions, f"/nodes/{node}", ProxmoxPrivilege.SYS_MODIFY)
+    elif permissions is None or any(
+        is_granted(permissions, f"/nodes/{node}", privilege)
+        for privilege in update_reads
     ):
         coordinator_updates = ProxmoxUpdateCoordinator(
             hass=hass,
@@ -276,8 +280,9 @@ async def _async_setup_node(  # noqa: PLR0917
         coordinators[f"{ProxmoxType.Update}_{node}"] = coordinator_updates
     else:
         LOGGER.debug(
-            "Node %s: credentials lack Sys.Audit or Sys.Modify, skipping package updates",
+            "Node %s: credentials lack %s, skipping package updates",
             node,
+            " or ".join(update_reads),
         )
 
     coordinator_certificate = ProxmoxCertificateCoordinator(

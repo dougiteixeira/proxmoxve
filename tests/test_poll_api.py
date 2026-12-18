@@ -19,6 +19,7 @@ from custom_components.proxmoxve_custom.const import COORDINATORS, ProxmoxType
 from custom_components.proxmoxve_custom.coordinator import (
     ProxmoxTaskCoordinator,
     poll_api,
+    shared_resources,
 )
 
 from .const import USER_INPUT_OK
@@ -507,3 +508,33 @@ async def test_a_listing_that_goes_empty_says_what_it_means(
         issue.domain == DOMAIN and "forbidden" in issue.issue_id
         for issue in ir.async_get(hass).issues.values()
     )
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("9.0.6", "['perm','/nodes/pve',['Sys.Modify']]"),
+        ("9.2.31", "['perm','/nodes/pve',['Sys.Audit','Sys.Modify'],'any',1]"),
+    ],
+)
+async def test_the_update_repair_names_what_the_node_version_takes(
+    hass: HomeAssistant, version: str, expected: str
+) -> None:
+    """Test the repair asks for Sys.Modify where Sys.Audit cannot list updates."""
+    entry = MockConfigEntry(domain=DOMAIN, data=USER_INPUT_OK)
+    entry.add_to_hass(hass)
+    shared_resources(hass, entry).node_versions["pve"] = version
+
+    await poll_api(
+        hass,
+        entry,
+        _api(FORBIDDEN),
+        "nodes/pve/apt/update",
+        ProxmoxType.Update,
+        "Update pve",
+    )
+    await hass.async_block_till_done()
+
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"{entry.entry_id}_forbidden")
+    assert issue is not None
+    assert expected in issue.translation_placeholders["items"]

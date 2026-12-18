@@ -16,6 +16,7 @@ such buttons out rather than have them raise a repair issue on first use.
 
 from __future__ import annotations
 
+import re
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -40,6 +41,28 @@ class ProxmoxPrivilege(StrEnum):
     SYS_AUDIT = "Sys.Audit"
     SYS_MODIFY = "Sys.Modify"
     VM_BACKUP = "VM.Backup"
+
+
+# Proxmox lists a node's pending updates with Sys.Audit from this
+# pve-manager on. Before it, `GET /nodes/{node}/apt/update` takes Sys.Modify.
+UPDATES_WITH_SYS_AUDIT_SINCE = (9, 2, 31)
+VERSION_PATTERN = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+def update_privileges(version: str | None) -> tuple[ProxmoxPrivilege, ...]:
+    """
+    Return the privileges, any one of them, that read a node's pending updates.
+
+    `version` is the node's pve-manager version, as `nodes/{node}/version`
+    gives it. Where it is not known, both count: not knowing is not the
+    same as not being allowed, and a refused read still raises the repair.
+    """
+    match = VERSION_PATTERN.match(version or "")
+    if match is None or (
+        tuple(int(part) for part in match.groups()) >= UPDATES_WITH_SYS_AUDIT_SINCE
+    ):
+        return (ProxmoxPrivilege.SYS_AUDIT, ProxmoxPrivilege.SYS_MODIFY)
+    return (ProxmoxPrivilege.SYS_MODIFY,)
 
 
 async def async_fetch_permissions(

@@ -73,6 +73,7 @@ from .models import (
     ProxmoxVMData,
     ProxmoxZFSData,
 )
+from .permissions import update_privileges
 from .storage import is_shared_storage_id, storage_entries, storage_name
 
 if TYPE_CHECKING:
@@ -1129,6 +1130,8 @@ class SharedResources:
         self.node_lists: dict[str, SharedRead] = {}
         # What a node's drives queue for to read their SMART log, by node.
         self.smart_slots: dict[str, asyncio.Semaphore] = {}
+        # Each node's pve-manager version, as its last refresh read it.
+        self.node_versions: dict[str, str] = {}
 
     async def get(
         self,
@@ -2049,6 +2052,13 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
                 ProxmoxType.Node,
                 self.resource_id,
             )
+            if isinstance(api_status["version"], dict) and isinstance(
+                version := api_status["version"].get("version"), str
+            ):
+                # Which privilege reads the node's pending updates hangs on it.
+                shared_resources(self.hass, self.config_entry).node_versions[
+                    str(self.resource_id)
+                ] = version
 
             if self._mac_addresses is None:
                 api_path = f"nodes/{self.resource_id}/network"
@@ -3546,10 +3556,14 @@ async def poll_api(  # noqa: PLR0917
                     "['Datastore.Audit'],'any',1]"
                 )
             case ProxmoxType.Update:
-                return (
-                    f"['perm','/nodes/{node_of_path(resource_id)}',"
-                    "['Sys.Audit','Sys.Modify'],'any',1]"
+                node = node_of_path(resource_id)
+                privileges = update_privileges(
+                    shared_resources(hass, config_entry).node_versions.get(node)
                 )
+                if len(privileges) == 1:
+                    return f"['perm','/nodes/{node}',['{privileges[0]}']]"
+                listed = ",".join(f"'{privilege}'" for privilege in privileges)
+                return f"['perm','/nodes/{node}',[{listed}],'any',1]"
             case ProxmoxType.Proxmox:
                 return "['perm','/',['Sys.Audit']]"
             case ProxmoxType.Resources:

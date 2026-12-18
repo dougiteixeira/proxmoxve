@@ -4,6 +4,7 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.proxmoxve_custom.button import (
@@ -18,6 +19,7 @@ from custom_components.proxmoxve_custom.permissions import (
     async_fetch_permissions,
     is_granted,
     is_granted_anywhere_below,
+    update_privileges,
 )
 
 from .fake_api import api_error
@@ -153,3 +155,25 @@ async def test_fetch_permissions_with_an_unexpected_answer(
 
     with patch("custom_components.proxmoxve_custom.permissions.LOGGER"):
         assert await async_fetch_permissions(hass, proxmox) is None
+
+
+@pytest.mark.parametrize(
+    ("version", "privileges"),
+    [
+        ("9.0.6", ("Sys.Modify",)),
+        ("9.2.30", ("Sys.Modify",)),
+        ("8.4.1", ("Sys.Modify",)),
+        ("9.2.31", ("Sys.Audit", "Sys.Modify")),
+        ("9.3.1", ("Sys.Audit", "Sys.Modify")),
+        ("10.0.0", ("Sys.Audit", "Sys.Modify")),
+        # Not known: both count, and a refused read still raises the repair.
+        (None, ("Sys.Audit", "Sys.Modify")),
+        ("", ("Sys.Audit", "Sys.Modify")),
+        ("unknown", ("Sys.Audit", "Sys.Modify")),
+    ],
+)
+def test_the_privilege_that_reads_updates_depends_on_the_version(
+    version: str | None, privileges: tuple[str, ...]
+) -> None:
+    """Test Sys.Audit lists pending updates only from pve-manager 9.2.31 on."""
+    assert update_privileges(version) == privileges

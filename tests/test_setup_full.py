@@ -161,6 +161,8 @@ async def test_either_node_privilege_allows_package_update_monitoring(
     acl_path: str,
 ) -> None:
     """Test either node privilege permits reading updates, including read-only access."""
+    # Proxmox takes Sys.Audit for it from pve-manager 9.2.31 on.
+    fake_api.routes[f"nodes/{NODE}/version"]["version"] = "9.2.31"
     fake_api.routes["access/permissions"] = {
         "/": {"VM.Audit": 1, "Datastore.Audit": 1},
     }
@@ -189,6 +191,34 @@ async def test_either_node_privilege_allows_package_update_monitoring(
     assert not ir.async_get(hass).async_get_issue(
         DOMAIN, f"{current_entry.entry_id}_forbidden"
     )
+
+
+async def test_sys_audit_alone_reads_no_updates_before_9_2_31(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """
+    Test an older node is not asked with a privilege it does not take.
+
+    Before pve-manager 9.2.31, listing the pending updates needs Sys.Modify.
+    Taking Sys.Audit as enough there read into a 403 every poll, and the
+    repair asked for a privilege the credentials already held (upstream
+    #815). As before 6.2.0, there is no update entity and no repair.
+    """
+    assert fake_api.routes[f"nodes/{NODE}/version"]["version"] == "9.0.6"
+    fake_api.routes["access/permissions"] = {
+        "/": {"VM.Audit": 1, "Datastore.Audit": 1, "Sys.Audit": 1},
+    }
+    fake_api.routes[f"nodes/{NODE}/apt/update"] = api_error(
+        403, "Permission check failed", f"(/nodes/{NODE}, Sys.Modify)"
+    )
+
+    await _setup(hass, current_entry)
+
+    coordinators = current_entry.runtime_data[COORDINATORS]
+    assert f"{ProxmoxType.Update}_{NODE}" not in coordinators
+    assert f"nodes/{NODE}/apt/update" not in fake_api.paths()
+    entry_id = current_entry.entry_id
+    assert not ir.async_get(hass).async_get_issue(DOMAIN, f"{entry_id}_forbidden")
 
 
 async def test_no_update_read_privilege_means_no_update_entity_and_no_repair(
