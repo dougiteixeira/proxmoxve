@@ -2,15 +2,18 @@
 # SPDX-License-Identifier: MIT
 """Handle API for Proxmox VE."""
 
+import asyncio
 import re
 import ssl
+import time
+import weakref
 from collections.abc import Iterable
 from contextlib import suppress
 from typing import Any
 
 import aiohttp
 import homeassistant.util.dt as dt_util
-from aioproxmox import ProxmoxVE
+from aioproxmox import ProxmoxHTTPAuth, ProxmoxVE
 from aioproxmox.exceptions import (
     ProxmoxAPIError,
     ProxmoxAuthError,
@@ -39,6 +42,9 @@ from .const import (
 
 AUTH_STATUS_PATTERN = re.compile(r"Code (\d+)")
 API_TIMEOUT = 30
+# How long a walk around the cluster that found no node taking the login
+# answers for the reads refused meanwhile, in seconds.
+LOGIN_WALK_STANDS = 60
 
 # What a request raises when the host is not there, does not answer in
 # time, or closes the connection - everything that says nothing about the
@@ -83,6 +89,12 @@ async def _log_in_elsewhere(proxmox: ProxmoxVE, error: BaseException) -> None:
     host's own error stands: the setup is retried and does not ask for
     new credentials, whose form logs in on the host that is away.
     """
+    if not await _next_node_taking_the_login(proxmox):
+        raise error
+
+
+async def _next_node_taking_the_login(proxmox: ProxmoxVE) -> bool:
+    """Move on until a node takes the login, each node once; return whether one did."""
     tried = {proxmox.host}
     while await proxmox.failover(verify_current=False) and proxmox.host not in tried:
         tried.add(proxmox.host)
@@ -91,8 +103,62 @@ async def _log_in_elsewhere(proxmox: ProxmoxVE, error: BaseException) -> None:
         except REQUEST_ERRORS as refused:
             LOGGER.debug("Fallback host %s cannot be used: %s", proxmox.host, refused)
             continue
-        return
-    raise error
+        return True
+    return False
+
+
+# One walk at a time per client, and when the last one ended and how.
+_login_walks: weakref.WeakKeyDictionary[ProxmoxVE, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+_last_login_walk: weakref.WeakKeyDictionary[ProxmoxVE, tuple[float, bool]] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+async def log_in_on_another_node(proxmox: ProxmoxVE, error: BaseException) -> bool:
+    """
+    Return whether another node took the password the node in use refused.
+
+    Once the configured host is gone, the library moves to the first node
+    that answers, without asking whether it takes the login. A `pam`
+    password is set per node, and a node can answer 503, so the renewal or
+    the login there may fail while the next node would take it. The start
+    passes such a node over; in a running session its refusal came back as
+    final, and new credentials were asked for, although the form for them
+    logs in on the host that is away.
+
+    Only for a password, and only away from the configured host: there a
+    refusal is the password's fault, as before. Every coordinator meets
+    the refusal in the same poll, and each walk moves the client a node
+    further, so one walks and the others take its outcome. A walk that
+    found a node lets them repeat their read; one that found none stands
+    for `LOGIN_WALK_STANDS` seconds, so each node logs the failed login
+    once and not once per coordinator.
+    """
+    if isinstance(error, ProxmoxAPIError):
+        if error.endpoint != "access/ticket":
+            return False
+    elif not isinstance(error, ProxmoxAuthError) or auth_error_status(error) != 401:
+        return False
+    auth = proxmox.auth
+    if not isinstance(auth, ProxmoxHTTPAuth) or auth.otp:
+        return False
+    lock = _login_walks.setdefault(proxmox, asyncio.Lock())
+    async with lock:
+        last = _last_login_walk.get(proxmox)
+        if last is not None and time.monotonic() - last[0] < LOGIN_WALK_STANDS:
+            return last[1]
+        if proxmox.host == proxmox.hosts[0]:
+            return False
+        LOGGER.debug(
+            "Fallback host %s refused the login, trying the other nodes: %s",
+            proxmox.host,
+            error,
+        )
+        found = await _next_node_taking_the_login(proxmox)
+        _last_login_walk[proxmox] = (time.monotonic(), found)
+        return found
 
 
 class CABundleError(Exception):

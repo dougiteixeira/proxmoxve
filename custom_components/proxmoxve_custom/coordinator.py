@@ -21,7 +21,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import CONNECTION_ERRORS, auth_error_status, get_api
+from .api import (
+    CONNECTION_ERRORS,
+    auth_error_status,
+    get_api,
+    log_in_on_another_node,
+)
 from .const import (
     CONF_GUEST_FILE_PATH,
     CONF_HA_ADMIN_USERNAME,
@@ -3578,14 +3583,25 @@ async def poll_api(  # noqa: PLR0917
             LOGGER.debug("Read %s came back %s, asking once more", api_path, error)
             return await get_api(proxmox, api_path)
 
+    async def read_here_or_elsewhere() -> Any:
+        """Read, and once more where another node took the refused login."""
+        try:
+            return await read()
+        except (ProxmoxAuthError, ProxmoxAPIError) as error:
+            if not await log_in_on_another_node(proxmox, error):
+                raise
+        return await read()
+
     try:
         if api_path.endswith(NODE_LIST_READS):
             # Every disk and every pool of the node asks for this list.
             # One of them reads, and what it got - or what it raised - is
             # handled below for each of them as before.
-            api_data = await shared_node_list(hass, config_entry, api_path).get(read)
+            api_data = await shared_node_list(hass, config_entry, api_path).get(
+                read_here_or_elsewhere
+            )
         else:
-            api_data = await read()
+            api_data = await read_here_or_elsewhere()
     except ProxmoxAuthError as error:
         # The fresh login with the stored password was refused as well -
         # unless the API only said it is not issuing tickets yet.

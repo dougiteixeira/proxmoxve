@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Tests for moving to another node of the cluster when the configured one is gone."""
 
+import asyncio
+import time
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
@@ -509,6 +511,97 @@ async def test_a_password_the_configured_host_refuses_asks_for_a_new_one(
     assert [flow["context"]["source"] for flow in flows] == ["reauth"]
     assert flows[0]["context"]["entry_id"] == current_entry.entry_id
     assert fake_api.logins == [CONFIGURED]
+
+
+def _age_the_ticket(client: ProxmoxClient) -> None:
+    """Let the ticket run out, as after more than two hours without a node."""
+    client.get_api_client().auth.birth_time = time.monotonic() - 7200  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("refusal", ["login_refusing_hosts", "login_failing_hosts"])
+async def test_a_running_session_passes_a_refusing_fallback_over(
+    hass: HomeAssistant,
+    fake_api: FakeProxmox,
+    current_entry: MockConfigEntry,
+    refusal: str,
+) -> None:
+    """
+    Test the login after the move goes on to the next node, as at the start.
+
+    The library moves to the first node that answers and logs in there. A
+    refusal on that node is no reason to ask for new credentials while
+    another node takes them.
+    """
+    await hass.config_entries.async_setup(current_entry.entry_id)
+    await hass.async_block_till_done()
+    client: ProxmoxClient = current_entry.runtime_data[PROXMOX_CLIENT]
+    node = current_entry.runtime_data[COORDINATORS][f"{ProxmoxType.Node}_{NODE}"]
+    fake_api.dead_hosts.add(CONFIGURED)
+    getattr(fake_api, refusal).add(LEARNED[0])
+    _age_the_ticket(client)
+    fake_api.logins.clear()
+
+    await node.async_refresh()
+    await hass.async_block_till_done()
+
+    assert node.last_update_success
+    assert client.host == LEARNED[1]
+    assert fake_api.logins[0] == CONFIGURED
+    assert LEARNED[0] in fake_api.logins
+    assert not hass.config_entries.flow.async_progress()
+
+
+async def test_no_node_taking_the_login_asks_once_per_node(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """
+    Test refusals everywhere end in the question, each node walked once.
+
+    Every coordinator meets the refusal in the same poll; one walks the
+    cluster and the others take its outcome, so a node logs the failed
+    login once and not once per coordinator.
+    """
+    await hass.config_entries.async_setup(current_entry.entry_id)
+    await hass.async_block_till_done()
+    client: ProxmoxClient = current_entry.runtime_data[PROXMOX_CLIENT]
+    coordinators = current_entry.runtime_data[COORDINATORS]
+    node = coordinators[f"{ProxmoxType.Node}_{NODE}"]
+    lxc = coordinators[f"{ProxmoxType.LXC}_100"]
+    fake_api.dead_hosts.add(CONFIGURED)
+    fake_api.login_refusing_hosts.update(LEARNED)
+    _age_the_ticket(client)
+    fake_api.logins.clear()
+
+    await asyncio.gather(node.async_refresh(), lxc.async_refresh())
+    await hass.async_block_till_done()
+
+    assert not node.last_update_success
+    assert not lxc.last_update_success
+    assert fake_api.logins.count(LEARNED[1]) == 1
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+
+
+async def test_a_running_session_refused_by_the_configured_host_asks(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test a refusal by the configured host itself is final, other nodes known."""
+    await hass.config_entries.async_setup(current_entry.entry_id)
+    await hass.async_block_till_done()
+    client: ProxmoxClient = current_entry.runtime_data[PROXMOX_CLIENT]
+    node = current_entry.runtime_data[COORDINATORS][f"{ProxmoxType.Node}_{NODE}"]
+    fake_api.login_refusing_hosts.add(CONFIGURED)
+    _age_the_ticket(client)
+    fake_api.logins.clear()
+
+    await node.async_refresh()
+    await hass.async_block_till_done()
+
+    assert not node.last_update_success
+    assert client.host == CONFIGURED
+    assert set(fake_api.logins) == {CONFIGURED}
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
 
 
 async def test_a_certificate_refused_at_the_login_is_reported(
