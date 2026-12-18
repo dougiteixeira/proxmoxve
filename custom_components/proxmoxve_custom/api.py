@@ -107,13 +107,44 @@ async def _next_node_taking_the_login(proxmox: ProxmoxVE) -> bool:
     return False
 
 
-# One walk at a time per client, and when the last one ended and how.
+# One walk at a time per client, and when the last one ended, whether it
+# found a node, and on which host it left the client.
 _login_walks: weakref.WeakKeyDictionary[ProxmoxVE, asyncio.Lock] = (
     weakref.WeakKeyDictionary()
 )
-_last_login_walk: weakref.WeakKeyDictionary[ProxmoxVE, tuple[float, bool]] = (
+_last_login_walk: weakref.WeakKeyDictionary[ProxmoxVE, tuple[float, bool, str]] = (
     weakref.WeakKeyDictionary()
 )
+
+
+def _recent_login_walk(proxmox: ProxmoxVE) -> tuple[float, bool, str] | None:
+    """
+    Return the last walk where it still answers for the client, else None.
+
+    That is for `LOGIN_WALK_STANDS` seconds, and only while the client is
+    on the host the walk left it on: once it has moved on, a refusal there
+    is news and the walk's outcome says nothing about it.
+    """
+    last = _last_login_walk.get(proxmox)
+    if (
+        last is None
+        or time.monotonic() - last[0] >= LOGIN_WALK_STANDS
+        or proxmox.host != last[2]
+    ):
+        return None
+    return last
+
+
+def login_refused_everywhere(proxmox: ProxmoxVE) -> bool:
+    """
+    Return whether a walk a moment ago found no node taking the login.
+
+    A read sent now would go through the library's renewal and login
+    first, and add one more failed login to the node's log for every
+    coordinator that polls - what fail2ban counts.
+    """
+    last = _recent_login_walk(proxmox)
+    return last is not None and not last[1]
 
 
 async def log_in_on_another_node(proxmox: ProxmoxVE, error: BaseException) -> bool:
@@ -134,7 +165,8 @@ async def log_in_on_another_node(proxmox: ProxmoxVE, error: BaseException) -> bo
     further, so one walks and the others take its outcome. A walk that
     found a node lets them repeat their read; one that found none stands
     for `LOGIN_WALK_STANDS` seconds, so each node logs the failed login
-    once and not once per coordinator.
+    once and not once per coordinator. Either holds only while the client
+    is still where the walk left it.
     """
     if isinstance(error, ProxmoxAPIError):
         if error.endpoint != "access/ticket":
@@ -146,8 +178,7 @@ async def log_in_on_another_node(proxmox: ProxmoxVE, error: BaseException) -> bo
         return False
     lock = _login_walks.setdefault(proxmox, asyncio.Lock())
     async with lock:
-        last = _last_login_walk.get(proxmox)
-        if last is not None and time.monotonic() - last[0] < LOGIN_WALK_STANDS:
+        if (last := _recent_login_walk(proxmox)) is not None:
             return last[1]
         if proxmox.host == proxmox.hosts[0]:
             return False
@@ -157,7 +188,7 @@ async def log_in_on_another_node(proxmox: ProxmoxVE, error: BaseException) -> bo
             error,
         )
         found = await _next_node_taking_the_login(proxmox)
-        _last_login_walk[proxmox] = (time.monotonic(), found)
+        _last_login_walk[proxmox] = (time.monotonic(), found, proxmox.host)
         return found
 
 

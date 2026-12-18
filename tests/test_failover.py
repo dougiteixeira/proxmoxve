@@ -582,6 +582,73 @@ async def test_no_node_taking_the_login_asks_once_per_node(
     assert [flow["context"]["source"] for flow in flows] == ["reauth"]
 
 
+async def test_a_coordinator_polling_after_a_failed_walk_sends_no_login(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """
+    Test the next coordinator takes the failed walk's outcome before reading.
+
+    Its read would go through the library's renewal and login first, one
+    more failed login on the node for every coordinator that polls.
+    """
+    await hass.config_entries.async_setup(current_entry.entry_id)
+    await hass.async_block_till_done()
+    client: ProxmoxClient = current_entry.runtime_data[PROXMOX_CLIENT]
+    coordinators = current_entry.runtime_data[COORDINATORS]
+    node = coordinators[f"{ProxmoxType.Node}_{NODE}"]
+    lxc = coordinators[f"{ProxmoxType.LXC}_100"]
+    fake_api.dead_hosts.add(CONFIGURED)
+    fake_api.login_refusing_hosts.update(LEARNED)
+    _age_the_ticket(client)
+    await node.async_refresh()
+    logins = list(fake_api.logins)
+
+    await lxc.async_refresh()
+    await hass.async_block_till_done()
+
+    assert not lxc.last_update_success
+    assert fake_api.logins == logins
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+
+
+async def test_a_node_found_by_a_walk_answers_only_for_itself(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """
+    Test a refusal after the next move starts a walk of its own.
+
+    The walk found a node; that node went as well, and the client moved to
+    one that refuses. The earlier outcome says nothing about that one.
+    """
+    hosts = ("192.0.2.10", "192.0.2.11", "192.0.2.12", "192.0.2.13")
+    fake_api.routes["cluster/status"] = [
+        {"type": "node", "name": NODE, "ip": CONFIGURED, "local": 1, "online": 1},
+        *(
+            {"type": "node", "name": f"node{n}", "ip": ip, "local": 0, "online": 1}
+            for n, ip in enumerate(hosts)
+        ),
+    ]
+    await hass.config_entries.async_setup(current_entry.entry_id)
+    await hass.async_block_till_done()
+    client: ProxmoxClient = current_entry.runtime_data[PROXMOX_CLIENT]
+    assert client.hosts == (CONFIGURED, *hosts)
+    node = current_entry.runtime_data[COORDINATORS][f"{ProxmoxType.Node}_{NODE}"]
+    fake_api.dead_hosts.add(CONFIGURED)
+    fake_api.login_refusing_hosts.update(hosts[::2])
+    _age_the_ticket(client)
+    await node.async_refresh()
+    assert client.host == hosts[1]
+
+    fake_api.dead_hosts.add(hosts[1])
+    await node.async_refresh()
+    await hass.async_block_till_done()
+
+    assert node.last_update_success
+    assert client.host == hosts[3]
+    assert not hass.config_entries.flow.async_progress()
+
+
 async def test_a_running_session_refused_by_the_configured_host_asks(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:

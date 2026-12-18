@@ -26,6 +26,7 @@ from .api import (
     auth_error_status,
     get_api,
     log_in_on_another_node,
+    login_refused_everywhere,
 )
 from .const import (
     CONF_GUEST_FILE_PATH,
@@ -3570,6 +3571,12 @@ async def poll_api(  # noqa: PLR0917
     ).nodes_off:
         msg = f"Node {node} is offline"
         raise UpdateFailed(msg)
+
+    if login_refused_everywhere(proxmox):
+        # No node took the login a moment ago. Asking now would send one
+        # more failed login to the node for every coordinator that polls.
+        msg = "No node of the cluster took the login"
+        raise ConfigEntryAuthFailed(msg)
 
     async def read() -> Any:
         """Ask the API, and once more where pveproxy was only busy."""
