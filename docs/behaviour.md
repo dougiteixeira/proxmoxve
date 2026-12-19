@@ -42,6 +42,16 @@ Nodes, guests, storage, backups, the cluster summary and discovery are read ever
 
 The coordinators do not all poll in the same second. Home Assistant schedules each one a whole number of seconds after its last poll, and they were all set up in the same second, so without help they stay in step for as long as Home Assistant runs - forty of them on a four-node cluster, due together once a minute, each writing its entities' states back to back. Once setup is done they are spread evenly over the first twelve seconds of the interval: a few seconds of small steps instead of one lump, still inside the fifteen seconds for which one `cluster/resources` read serves the burst. The hourly reads keep their own pace. It costs one extra poll per coordinator, once, at startup.
 
+## How far sensor states are rounded
+
+Proxmox reports usage with up to fifteen digits, CPU as `0.555532075194099`. Taken as it comes, nearly every poll was a new state, and Home Assistant wrote a row to its database for it while the figure on the dashboard did not move. Each sensor is now rounded to the decimals it shows before it is recorded, so a figure that did not change on the dashboard writes nothing. A size counted in bytes and shown in GB goes by the step its last decimal stands for, 10 MB at two decimals, since Home Assistant converts the unit without rounding. *Round sensor states* under *Advanced configuration* sets it:
+
+- **As displayed** — the default, also for entries set up before the option.
+- **Whole percent** — usage in % as integers, everything else as displayed. That records the fewest rows.
+- **Unrounded** — every digit Proxmox reports, as before.
+
+The rounding follows the decimals the integration suggests, not a display precision you set on an entity yourself: if you want more decimals than that, pick *Unrounded*. Long-term statistics are computed from the recorded states, so they follow the rounding too.
+
 ## Nodes that are switched off for a while
 
 With password authentication, a node that is off for longer than two hours used to demand new credentials when it came back: the login ticket had expired and its renewal was refused exactly like a wrong password. The integration now logs in again with the stored password before asking for anything, so a node that is off overnight simply resumes in the morning. A host that answers during boot but is not issuing tickets yet leaves setup retrying rather than asking for credentials. Tokens never had this problem; they do not expire.

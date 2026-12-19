@@ -28,6 +28,7 @@ from custom_components.proxmoxve_custom.const import (
     CONF_LXC,
     CONF_NODES,
     CONF_QEMU,
+    CONF_SENSOR_ROUNDING,
     CONF_STORAGE,
     CONF_UPDATE_INTERVAL,
     CONF_UPDATES_ENABLE,
@@ -396,6 +397,7 @@ async def test_options_flow_advanced_keeps_the_selection_and_sets_the_interval(
             CONF_UPDATE_INTERVAL: "30",
             CONF_UPDATES_ENABLE: False,
             CONF_ENTITY_ID_SCHEME: "standard",
+            CONF_SENSOR_ROUNDING: "whole_percent",
         },
     )
     await hass.async_block_till_done()
@@ -407,6 +409,7 @@ async def test_options_flow_advanced_keeps_the_selection_and_sets_the_interval(
     assert options[CONF_UPDATES_ENABLE] is False
     assert options[CONF_DISKS_ENABLE] is True
     assert options[CONF_ENTITY_ID_PREFIX] == "pve"
+    assert options[CONF_SENSOR_ROUNDING] == "whole_percent"
     # Set before, shown on the other form, untouched here.
     assert options[CONF_AUTO_DISCOVERY] is True
 

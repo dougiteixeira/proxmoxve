@@ -45,6 +45,7 @@ from .const import (
     CONF_NODES,
     CONF_QEMU,
     CONF_REALM,
+    CONF_SENSOR_ROUNDING,
     CONF_STORAGE,
     CONF_TASKS_ENABLE,
     CONF_TOKEN_NAME,
@@ -57,6 +58,9 @@ from .const import (
     DEFAULT_VERIFY_SSL,
     DOMAIN,
     LOGGER,
+    ROUNDING_DISPLAYED,
+    ROUNDING_NONE,
+    ROUNDING_WHOLE_PERCENT,
     SCHEME_EXTENDED,
     SCHEME_STANDARD,
     UPDATE_INTERVAL,
@@ -141,6 +145,17 @@ def _update_interval_selector() -> selector.SelectSelector:
         selector.SelectSelectorConfig(
             options=[str(seconds) for seconds in UPDATE_INTERVAL_CHOICES],
             translation_key=CONF_UPDATE_INTERVAL,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def _sensor_rounding_selector() -> selector.SelectSelector:
+    """Offer how far sensor states are rounded as a translated pick-list."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[ROUNDING_DISPLAYED, ROUNDING_WHOLE_PERCENT, ROUNDING_NONE],
+            translation_key=CONF_SENSOR_ROUNDING,
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
     )
@@ -524,6 +539,12 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
                                 options.get(CONF_UPDATE_INTERVAL, UPDATE_INTERVAL)
                             ),
                         ): _update_interval_selector(),
+                        vol.Required(
+                            CONF_SENSOR_ROUNDING,
+                            default=options.get(
+                                CONF_SENSOR_ROUNDING, ROUNDING_DISPLAYED
+                            ),
+                        ): _sensor_rounding_selector(),
                         vol.Optional(
                             CONF_GUEST_FILE_PATH,
                             description={
@@ -565,6 +586,9 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
             CONF_UPDATES_ENABLE: user_input.get(CONF_UPDATES_ENABLE, True),
             CONF_UPDATE_INTERVAL: int(
                 user_input.get(CONF_UPDATE_INTERVAL, UPDATE_INTERVAL)
+            ),
+            CONF_SENSOR_ROUNDING: user_input.get(
+                CONF_SENSOR_ROUNDING, ROUNDING_DISPLAYED
             ),
             CONF_GUEST_FILE_PATH: (user_input.get(CONF_GUEST_FILE_PATH) or "").strip(),
             CONF_BACKUP_STORAGE: (user_input.get(CONF_BACKUP_STORAGE) or "").strip(),

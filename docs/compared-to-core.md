@@ -20,9 +20,10 @@ Legend: ✅ available · ➖ not available · text where it differs.
 | New and removed guests picked up at runtime | ✅ | ✅ with automatic tracking |
 | A URL in Host (`https://pve.example.com:8006/`) | Taken as the host name, so the connection fails | Refused on the form with a message to enter the name only ([details](troubleshooting.md#failed-to-connect-during-setup)) |
 | Polling interval | 60 seconds, fixed | 30, 45, 60, 90 or 120 seconds ([details](behaviour.md#how-often-it-polls)) |
+| Sensor states recorded | As Proxmox reports them, with every digit | Rounded to the decimals shown, so an unchanged figure writes no row; whole percent or unrounded as an option ([details](behaviour.md#how-far-sensor-states-are-rounded)) |
 | Entity id scheme | Home Assistant's device then name | that, or a prefix and the id before the name ([details](behaviour.md#entity-ids)) |
 | Guest renamed in Proxmox | Name follows at the next restart | Name follows at the next poll ([details](behaviour.md#guests-renamed-in-proxmox)) |
-| Options after setup | ➖ | ✅ — selection, and an **Advanced configuration** page: physical disks, failed tasks, package updates, polling interval, guest file, backup storage, entity id scheme, cluster credentials |
+| Options after setup | ➖ | ✅ — selection, and an **Advanced configuration** page: physical disks, failed tasks, package updates, polling interval, sensor rounding, guest file, backup storage, entity id scheme, cluster credentials |
 | Buttons only where the privilege is held | ✅ | ✅ |
 | Repairs naming the missing privilege and path | ➖ | ✅ ([details](permissions.md)) |
 | Failover to another cluster node when the configured host is down | ➖ | ✅, across a restart of Home Assistant too, with certificate checks on the nodes are reached by name, and a node that is off is waited for once ([details](behaviour.md#when-the-configured-host-is-down)) |

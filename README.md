@@ -103,6 +103,7 @@ Everything beyond the credentials lives in the integration options (Settings →
 - **Add or remove nodes, VMs, containers or storages** — what is tracked. Shared storage is listed once, marked *(shared)*.
 - **Monitor physical disks** — the per-disk devices with SMART, temperature and wearout. Reading SMART wakes sleeping disks, which is why it can be switched off.
 - **Polling interval** — 30, 45, 60, 90 or 120 seconds for nodes, guests, storage and backups; certificates, subscriptions and Ceph stay hourly, failed tasks at five minutes.
+- **Round sensor states** — as displayed (default), whole percent, or unrounded; how much Home Assistant records ([details](docs/behaviour.md#how-far-sensor-states-are-rounded)).
 - **Monitor package updates** — the [update entity](docs/entities.md#package-updates); off means no `Sys.Modify` needed.
 - **Monitor failed tasks** — the [failed task sensors](docs/entities.md#failed-task-monitoring).
 - **Track everything automatically** — [discovery](docs/behaviour.md#tracking-everything-automatically): follow the cluster instead of a fixed selection.

@@ -91,7 +91,8 @@ async def test_the_node_and_its_guests_report(
     await _setup(hass, current_entry)
     entry_id = current_entry.entry_id
 
-    assert _state(hass, current_entry, f"{entry_id}_pve_cpu", "sensor").state == "1.35"
+    # 1.35 % from the fixture, recorded to the one decimal it shows.
+    assert _state(hass, current_entry, f"{entry_id}_pve_cpu", "sensor").state == "1.4"
     assert _state(
         hass, current_entry, f"{entry_id}_pve_status", "binary_sensor"
     ).state == (STATE_ON)
@@ -322,7 +323,7 @@ async def test_the_node_reports_io_delay_and_its_version(
 
     entry_id = current_entry.entry_id
     io_delay = _state(hass, current_entry, f"{entry_id}_pve_io_wait", "sensor")
-    assert float(io_delay.state) == 0.42
+    assert float(io_delay.state) == 0.4  # 0.42, to the one decimal shown
     assert io_delay.attributes["unit_of_measurement"] == "%"
     version = _state(hass, current_entry, f"{entry_id}_pve_version", "sensor")
     assert version.state == "9.0.6"

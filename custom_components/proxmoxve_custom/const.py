@@ -35,6 +35,13 @@ SCHEME_EXTENDED = "extended"
 CONF_ENTITY_ID_PREFIX = "entity_id_prefix"
 DEFAULT_ENTITY_ID_PREFIX = "pve"
 CONF_AUTO_DISCOVERY = "auto_discovery"
+# How far a sensor's state is rounded before Home Assistant records it.
+# Proxmox reports usage with fifteen digits, so nearly every poll was a new
+# state and a new row, while the figure shown did not move.
+CONF_SENSOR_ROUNDING = "sensor_rounding"
+ROUNDING_DISPLAYED = "displayed"
+ROUNDING_WHOLE_PERCENT = "whole_percent"
+ROUNDING_NONE = "none"
 CONF_GUEST_FILE_PATH = "guest_file_path"
 # The addresses the cluster gave for its other nodes, kept in the entry so
 # the next start can reach one of them while the configured host is down.
