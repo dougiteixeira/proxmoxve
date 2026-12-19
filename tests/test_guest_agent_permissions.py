@@ -13,7 +13,6 @@ feature listing the VMs, not one per VM.
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom import DOMAIN
@@ -23,10 +22,10 @@ from custom_components.proxmoxve_custom.const import (
     COORDINATORS,
 )
 
-from .fake_api import NODE, FakeProxmox, add_guest
+from .fake_api import NODE, FakeProxmox, add_guest, api_error
 from .test_setup_full import _setup, _state
 
-FORBIDDEN = ResourceException(
+FORBIDDEN = api_error(
     403, "Forbidden", "Permission check failed (/vms/101, VM.GuestAgent.Audit)"
 )
 FSINFO = f"nodes/{NODE}/qemu/101/agent/get-fsinfo"
@@ -121,7 +120,7 @@ async def test_the_file_sensor_has_a_repair_of_its_own(
     )
     fake_api.routes[
         f"nodes/{NODE}/qemu/101/agent/file-read?file=%2Fetc%2Fhostname&count=4096&decode=1"
-    ] = ResourceException(403, "Forbidden", "Permission check failed")
+    ] = api_error(403, "Forbidden", "Permission check failed")
     await _setup(hass, current_entry)
 
     issue = _issue(hass, current_entry, "guest_agent_file")

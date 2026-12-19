@@ -8,14 +8,13 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
-from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom import DOMAIN
 from custom_components.proxmoxve_custom.const import COORDINATORS
 from custom_components.proxmoxve_custom.coordinator import parse_guest_mac_addresses
 
-from .fake_api import NODE, FakeProxmox, lxc_status, qemu_status
+from .fake_api import NODE, FakeProxmox, api_error, lxc_status, qemu_status
 from .test_setup_full import _setup
 
 
@@ -88,10 +87,10 @@ async def test_retry_after_failed_config_read_updates_guest_device_connections(
     """Test a successful `/config` retry adds MAC connections to existing devices."""
     original_qemu_cfg = fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"]
     original_lxc_cfg = fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"]
-    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = api_error(
         500, "Internal Server Error", "Temporary failure"
     )
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = api_error(
         500, "Internal Server Error", "Temporary failure"
     )
 
@@ -181,10 +180,10 @@ async def test_temporary_config_read_failure_preserves_existing_mac_connections(
     dev_reg = dr.async_get(hass)
     entry_id = current_entry.entry_id
 
-    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/qemu/101/config?current=1"] = api_error(
         500, "Internal Server Error", "Temporary failure"
     )
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = api_error(
         500, "Internal Server Error", "Temporary failure"
     )
     await current_entry.runtime_data[COORDINATORS]["qemu_101"].async_refresh()
@@ -213,7 +212,7 @@ async def test_retry_with_duplicate_mac_respects_sibling_collision_filtering(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test a recovered guest config does not steal a MAC held by a sibling device."""
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = api_error(
         500, "Internal Server Error", "Temporary failure"
     )
 
@@ -326,7 +325,7 @@ async def test_failed_guest_config_read_leaves_device_without_mac(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test a failing `/config` call does not break guest setup."""
-    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = ResourceException(
+    fake_api.routes[f"nodes/{NODE}/lxc/100/config?current=1"] = api_error(
         403, "Forbidden", "Permission check failed"
     )
 
@@ -431,3 +430,10 @@ async def test_duplicate_guest_mac_warning_is_logged_once_per_conflict(
         await current_entry.runtime_data[COORDINATORS]["lxc_100"].async_refresh()
         await hass.async_block_till_done()
         assert len(_conflict_warnings()) == 2
+
+        # Both devices by name, at setup and on a refresh alike.
+        for record in _conflict_warnings():
+            message = record.getMessage()
+            assert "QEMU" in message
+            assert "LXC" in message
+            assert current_entry.entry_id not in message

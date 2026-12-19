@@ -16,26 +16,16 @@ such buttons out rather than have them raise a repair issue on first use.
 
 from __future__ import annotations
 
+import re
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from proxmoxer import AuthenticationError
-from proxmoxer.core import ResourceException
-from requests.exceptions import (
-    ConnectionError as connError,
-)
-from requests.exceptions import (
-    RetryError,
-    SSLError,
-    Timeout,
-)
-
-from .api import get_api
+from .api import REQUEST_ERRORS, get_api
 from .const import LOGGER
 
 if TYPE_CHECKING:
+    from aioproxmox import ProxmoxVE
     from homeassistant.core import HomeAssistant
-    from proxmoxer import ProxmoxAPI
 
 type Permissions = dict[str, dict[str, int]]
 
@@ -53,8 +43,30 @@ class ProxmoxPrivilege(StrEnum):
     VM_BACKUP = "VM.Backup"
 
 
+# Proxmox lists a node's pending updates with Sys.Audit from this
+# pve-manager on. Before it, `GET /nodes/{node}/apt/update` takes Sys.Modify.
+UPDATES_WITH_SYS_AUDIT_SINCE = (9, 2, 31)
+VERSION_PATTERN = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+def update_privileges(version: str | None) -> tuple[ProxmoxPrivilege, ...]:
+    """
+    Return the privileges, any one of them, that read a node's pending updates.
+
+    `version` is the node's pve-manager version, as `nodes/{node}/version`
+    gives it. Where it is not known, both count: not knowing is not the
+    same as not being allowed, and a refused read still raises the repair.
+    """
+    match = VERSION_PATTERN.match(version or "")
+    if match is None or (
+        tuple(int(part) for part in match.groups()) >= UPDATES_WITH_SYS_AUDIT_SINCE
+    ):
+        return (ProxmoxPrivilege.SYS_AUDIT, ProxmoxPrivilege.SYS_MODIFY)
+    return (ProxmoxPrivilege.SYS_MODIFY,)
+
+
 async def async_fetch_permissions(
-    hass: HomeAssistant, proxmox: ProxmoxAPI
+    hass: HomeAssistant, proxmox: ProxmoxVE
 ) -> Permissions | None:
     """
     Read the effective privileges of the credentials behind `proxmox`.
@@ -64,17 +76,8 @@ async def async_fetch_permissions(
     repair issue on a failed command still covers that case.
     """
     try:
-        result = await hass.async_add_executor_job(
-            get_api, proxmox, "access/permissions"
-        )
-    except (
-        AuthenticationError,
-        SSLError,
-        Timeout,
-        RetryError,
-        connError,
-        ResourceException,
-    ) as error:
+        result = await get_api(proxmox, "access/permissions")
+    except REQUEST_ERRORS as error:
         LOGGER.debug("Could not read the credentials' permissions: %s", error)
         return None
 

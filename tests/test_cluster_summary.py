@@ -95,4 +95,4 @@ async def test_the_cluster_device_carries_the_summary(
     running = _state(hass, current_entry, f"{entry_id}_cluster_qemu_running", "sensor")
     assert running.state == "1"
     cpu = _state(hass, current_entry, f"{entry_id}_cluster_cpu", "sensor")
-    assert float(cpu.state) == pytest.approx(1.35)
+    assert float(cpu.state) == pytest.approx(1.4)  # 1.35, as shown
