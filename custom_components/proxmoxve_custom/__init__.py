@@ -553,12 +553,13 @@ async def _learn_cluster_hosts(
             [
                 host
                 for entry in nodes
+                # The local node is the host that answered. Its address is
+                # not a second way to it: a standalone server set up by name
+                # and switched off was otherwise waited for twice at start.
+                if not entry.get("local")
                 for host in (
-                    # The local node is the configured host itself.
                     f"{entry['name']}.{domain}"
-                    if domain
-                    and not entry.get("local")
-                    and isinstance(entry.get("name"), str)
+                    if domain and isinstance(entry.get("name"), str)
                     else None,
                     entry.get("ip"),
                 )

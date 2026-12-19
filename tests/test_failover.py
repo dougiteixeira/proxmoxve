@@ -88,6 +88,32 @@ async def test_standalone_membership_replaces_persisted_cluster_peers(
     assert current_entry.data[CONF_CLUSTER_HOSTS] == []
 
 
+async def test_a_standalone_server_set_up_by_name_is_not_learned_again(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """
+    Test the reported problem: a server switched off held the start twice (#795).
+
+    A standalone server lists only itself, by its address. Set up by name,
+    that address looked like a second host and was learned as a fallback
+    for the same machine, so a start with the server off waited out the
+    connect timeout on the name and then once more on the address.
+    """
+    hass.config_entries.async_update_entry(
+        current_entry, data={**current_entry.data, **FQDN_ENTRY}
+    )
+    fake_api.routes["cluster/status"] = [
+        {"type": "node", "name": NODE, "ip": "192.0.2.10", "local": 1, "online": 1}
+    ]
+
+    await hass.config_entries.async_setup(current_entry.entry_id)
+    await hass.async_block_till_done()
+
+    client: ProxmoxClient = current_entry.runtime_data[PROXMOX_CLIENT]
+    assert client.hosts == ("pve.example.com",)
+    assert not current_entry.data.get(CONF_CLUSTER_HOSTS)
+
+
 @pytest.mark.parametrize("status", [[], None, {}, [{"type": "cluster"}], [None]])
 async def test_unusable_membership_preserves_persisted_peers(
     hass: HomeAssistant,
@@ -914,11 +940,23 @@ def test_the_domain_comes_from_a_full_name_only(host: str, domain: str | None) -
     [
         (
             FQDN_ENTRY,
-            ("pve.example.com", "192.0.2.10", "pve2.example.com", "192.0.2.11"),
+            (
+                "pve.example.com",
+                "pve2.example.com",
+                "192.0.2.10",
+                "pve3.example.com",
+                "192.0.2.11",
+            ),
         ),
         (
             {CONF_HOST: "PVE.Example.com", CONF_VERIFY_SSL: True},
-            ("PVE.Example.com", "192.0.2.10", "pve2.example.com", "192.0.2.11"),
+            (
+                "PVE.Example.com",
+                "pve2.example.com",
+                "192.0.2.10",
+                "pve3.example.com",
+                "192.0.2.11",
+            ),
         ),
         (
             {CONF_HOST: "pve.example.com", CONF_VERIFY_SSL: False},
@@ -947,7 +985,7 @@ async def test_other_nodes_are_tried_by_name_where_certificates_are_checked(
     Only where the configured host is a full name and the certificate is
     checked: an address or a short name has no domain to borrow, and
     without verification the address is enough. The local node is the
-    configured host, so it gets no name of its own.
+    configured host, so it is learned neither by name nor by address.
     """
     hass.config_entries.async_update_entry(
         current_entry, data={**current_entry.data, **data}

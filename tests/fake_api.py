@@ -296,14 +296,14 @@ def default_routes() -> dict[str, Any]:
             {
                 "id": "cluster",
                 "name": "pve-cluster",
-                "nodes": 2,
+                "nodes": 3,
                 "quorate": 1,
                 "type": "cluster",
             },
             {
                 "id": f"node/{NODE}",
                 "name": NODE,
-                "ip": "192.0.2.10",
+                "ip": "192.168.10.101",
                 "local": 1,
                 "online": 1,
                 "type": "node",
@@ -311,6 +311,14 @@ def default_routes() -> dict[str, Any]:
             {
                 "id": "node/pve2",
                 "name": "pve2",
+                "ip": "192.0.2.10",
+                "local": 0,
+                "online": 1,
+                "type": "node",
+            },
+            {
+                "id": "node/pve3",
+                "name": "pve3",
                 "ip": "192.0.2.11",
                 "local": 0,
                 "online": 1,

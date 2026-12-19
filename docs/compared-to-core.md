@@ -25,7 +25,7 @@ Legend: ✅ available · ➖ not available · text where it differs.
 | Options after setup | ➖ | ✅ — selection, and an **Advanced configuration** page: physical disks, failed tasks, package updates, polling interval, guest file, backup storage, entity id scheme, cluster credentials |
 | Buttons only where the privilege is held | ✅ | ✅ |
 | Repairs naming the missing privilege and path | ➖ | ✅ ([details](permissions.md)) |
-| Failover to another cluster node when the configured host is down | ➖ | ✅, across a restart of Home Assistant too, and with certificate checks on the nodes are reached by name ([details](behaviour.md#when-the-configured-host-is-down)) |
+| Failover to another cluster node when the configured host is down | ➖ | ✅, across a restart of Home Assistant too, with certificate checks on the nodes are reached by name, and a node that is off is waited for once ([details](behaviour.md#when-the-configured-host-is-down)) |
 | Guests and storages on a node that is switched off | Not read while Proxmox reports the node offline | Not read while the cluster reports the node offline |
 | A read the proxy could not finish (`596`) | The whole poll fails: one coordinator reads everything, so every entity goes unavailable | Repeated once before it does ([details](behaviour.md#when-the-api-is-busy)) |
 | A kept-alive connection the proxy closed just as a read went out | The whole poll fails: one coordinator reads everything, so every entity goes unavailable | Repeated once on a new connection before it does ([details](behaviour.md#when-the-api-is-busy)) |
