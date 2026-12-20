@@ -6,7 +6,17 @@
 
 Every VM and container gets `Start`, `Stop`, `Shutdown`, `Reboot`, `Unlock`, `Create snapshot` and, with a [backup storage picked](#backup-buttons), `Back up now`; virtual machines additionally `Suspend`, `Resume`, `Hibernate` and `Reset`. Every node gets `Start all`, `Stop all`, `Suspend all`, `Shutdown`, `Reboot`, `Wake on LAN` and `Back up all`. The cluster device gets `Arm HA` and `Disarm HA` with the [optional cluster credentials](entities.md#cluster-ha-administration-advanced-optional).
 
-All of them are **disabled by default** — a dashboard should not offer a stop button nobody asked for — and are enabled per entity, see [Disabled entities](behaviour.md#disabled-entities). And every one of them exists only where the credentials hold the privilege it needs, see [Permissions](permissions.md).
+Button entities are only created when the user or API token configured for the integration has the required permissions to execute the corresponding actions.
+
+During initialization, the integration checks the effective permissions reported by Proxmox VE and determines which action buttons should be available for each resource. If the required permission is missing, the corresponding button will not be created.
+
+For more information about the required permissions, see the [Permissions documentation](permissions.md).
+
+>[!NOTE]
+>After changing permissions in Proxmox VE, reload the integration to update the available action buttons. If permissions cannot be retrieved, all buttons are created to preserve backward compatibility.
+
+>[!NOTE]
+>All of them are **disabled by default** — a dashboard should not offer a stop button nobody asked for — and are enabled per entity, see [Disabled entities](behaviour.md#disabled-entities).
 
 > [!NOTE]
 > The `Create snapshot` button takes a disk-only snapshot (no RAM state) named `homeassistant_<date>_<time>` in your local time, described as "Created by Home Assistant" so it is recognisable in the snapshot list later. It needs `VM.Snapshot` on the guest; snapshots of a running container additionally need a storage that supports them.
