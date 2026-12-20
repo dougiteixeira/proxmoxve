@@ -69,6 +69,42 @@ def test_not_propagate_is_not_a_grant() -> None:
     assert not is_granted({"/": {"VM.PowerMgmt": 0}}, "/vms/100", "VM.PowerMgmt")
 
 
+def test_non_propagated_parent_permission():
+    """Verify that a non-propagated privilege applies only to its assigned path."""
+    permissions = {"/vms": {"VM.PowerMgmt": 0}}
+    assert is_granted(permissions, "/vms", "VM.PowerMgmt")
+    assert not is_granted(permissions, "/vms/100", "VM.PowerMgmt")
+
+
+def test_propagated_parent_permission():
+    """Verify that a propagated privilege is inherited by descendant paths."""
+    permissions = {"/": {"VM.PowerMgmt": 1}}
+    assert is_granted(permissions, "/vms/100", "VM.PowerMgmt")
+
+
+def test_mixed_permission_propagation():
+    """Verify that propagated and non-propagated privileges coexist correctly."""
+    permissions = {"/": {"VM.PowerMgmt": 1}, "/vms/100": {"VM.PowerMgmt": 0}}
+    assert is_granted(permissions, "/vms/100", "VM.PowerMgmt")
+    assert is_granted(permissions, "/vms/101", "VM.PowerMgmt")
+
+
+def test_non_propagated_grant_anywhere_below():
+    """Verify that a non-propagated privilege on a descendant is recognized."""
+    permissions = {
+        "/vms/100": {"VM.PowerMgmt": 0},
+    }
+    assert is_granted_anywhere_below(permissions, "/vms", "VM.PowerMgmt")
+
+
+def test_non_propagated_grant_outside_subtree():
+    """Verify that privileges outside the requested subtree are ignored."""
+    permissions = {
+        "/vms/100": {"VM.PowerMgmt": 0},
+    }
+    assert not is_granted_anywhere_below(permissions, "/nodes", "VM.PowerMgmt")
+
+
 def test_anything_below_counts_for_the_bulk_actions() -> None:
     """Test power on one guest is enough for `startall` to do something."""
     assert is_granted_anywhere_below(PERMISSIONS, "/vms", "VM.PowerMgmt")

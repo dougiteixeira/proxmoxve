@@ -101,7 +101,6 @@ def is_granted(permissions: Permissions, path: str, privilege: str) -> bool:
         return True
     return any(permissions.get(c, {}).get(privilege) == 1 for c in candidates[1:])
 
-
 def is_granted_anywhere_below(
     permissions: Permissions, path: str, privilege: str
 ) -> bool:
@@ -116,7 +115,7 @@ def is_granted_anywhere_below(
         return True
     prefix = path.rstrip("/") + "/"
     return any(
-        privileges.get(privilege) == 1
+        privilege in privileges
         for acl_path, privileges in permissions.items()
         if acl_path.startswith(prefix)
     )
