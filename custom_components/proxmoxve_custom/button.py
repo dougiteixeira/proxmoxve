@@ -112,7 +112,7 @@ PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_POWER,
         icon="mdi:play",
         name="Start all",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="start_all",
     ),
     ProxmoxButtonEntityDescription(
@@ -120,7 +120,7 @@ PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_POWER,
         icon="mdi:stop",
         name="Stop all",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="stop_all",
     ),
     # Suspends every running VM to disk (`qm suspend --todisk`); containers
@@ -132,7 +132,7 @@ PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_POWER,
         icon="mdi:pause-circle-outline",
         name="Suspend all",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="suspend_all",
     ),
     # Backs up every guest on the node to the storage picked in the
@@ -142,7 +142,7 @@ PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_BACKUP,
         icon="mdi:backup-restore",
         name="Back up all",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="backup_all",
     ),
     ProxmoxButtonEntityDescription(
@@ -150,7 +150,7 @@ PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.SYS_POWER,
         icon="mdi:server-off",
         name="Shutdown",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="shutdown",
     ),
     ProxmoxButtonEntityDescription(
@@ -158,7 +158,7 @@ PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.SYS_POWER,
         icon="mdi:restart",
         name="Reboot",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="reboot",
     ),
     ProxmoxButtonEntityDescription(
@@ -166,7 +166,7 @@ PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.SYS_POWER,
         icon="mdi:play-network",
         name="Wake-on-LAN",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="wakeonlan",
     ),
 )
@@ -177,7 +177,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_POWER,
         icon="mdi:restart",
         name="Reboot",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="reboot",
     ),
     ProxmoxButtonEntityDescription(
@@ -185,7 +185,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_POWER,
         icon="mdi:server",
         name="Start",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="start",
     ),
     ProxmoxButtonEntityDescription(
@@ -193,7 +193,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_POWER,
         icon="mdi:server-off",
         name="Shutdown",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="shutdown",
     ),
     ProxmoxButtonEntityDescription(
@@ -201,7 +201,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_POWER,
         icon="mdi:stop",
         name="Stop",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="stop",
     ),
     # Needs VM.Snapshot rather than VM.PowerMgmt; the snapshot is named
@@ -211,7 +211,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_SNAPSHOT,
         icon="mdi:camera-outline",
         name="Create snapshot",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="snapshot",
     ),
     # A snapshot stays in the guest's own storage; a backup is a copy to
@@ -222,7 +222,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.VM_BACKUP,
         icon="mdi:backup-restore",
         name="Back up now",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="backup",
     ),
     ProxmoxButtonEntityDescription(
@@ -234,7 +234,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         # (no skiplock parameter), so `pct unlock` on the node is the only
         # option for containers. Unlock a VM needs root@pam (not a token).
         api_category=ProxmoxType.QEMU,
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="unlock",
     ),
     ProxmoxButtonEntityDescription(
@@ -243,7 +243,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         icon="mdi:play",
         name="Resume",
         api_category=ProxmoxType.QEMU,
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="resume",
     ),
     ProxmoxButtonEntityDescription(
@@ -252,7 +252,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         icon="mdi:pause",
         name="Suspend",
         api_category=ProxmoxType.QEMU,
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="suspend",
     ),
     ProxmoxButtonEntityDescription(
@@ -261,7 +261,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         icon="mdi:bed",
         name="Hibernate",
         api_category=ProxmoxType.QEMU,
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="hibernate",
     ),
     ProxmoxButtonEntityDescription(
@@ -270,7 +270,7 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         icon="mdi:restart-alert",
         name="Reset",
         api_category=ProxmoxType.QEMU,
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="reset",
     ),
 )
@@ -281,7 +281,7 @@ PROXMOX_BUTTON_CLUSTER: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.SYS_CONSOLE,
         icon="mdi:shield-off-outline",
         name="Disarm HA",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="disarm_ha",
     ),
     ProxmoxButtonEntityDescription(
@@ -289,7 +289,7 @@ PROXMOX_BUTTON_CLUSTER: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
         privilege=ProxmoxPrivilege.SYS_CONSOLE,
         icon="mdi:shield-check-outline",
         name="Arm HA",
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=True,
         translation_key="arm_ha",
     ),
 )
