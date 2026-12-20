@@ -58,13 +58,16 @@ def test_zero_is_not_a_grant() -> None:
     """Verify that the absence of a privilege—the way the API indicates a denial—is, in fact, treated as a denial."""
     assert not is_granted({"/vms/100": {}}, "/vms/100", "VM.PowerMgmt")
 
+
 def test_not_propagate_grant() -> None:
     """Check for the presence of the privilege—without propagation—where an explicit 0 is, in fact, a permission."""
     assert is_granted({"/vms/100": {"VM.PowerMgmt": 0}}, "/vms/100", "VM.PowerMgmt")
 
+
 def test_not_propagate_is_not_a_grant() -> None:
     """Tests for permission failures regarding a non-propagated, higher-level permission."""
     assert not is_granted({"/": {"VM.PowerMgmt": 0}}, "/vms/100", "VM.PowerMgmt")
+
 
 def test_anything_below_counts_for_the_bulk_actions() -> None:
     """Test power on one guest is enough for `startall` to do something."""
