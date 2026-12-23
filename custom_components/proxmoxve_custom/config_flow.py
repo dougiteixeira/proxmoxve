@@ -7,8 +7,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import homeassistant.helpers.config_validation as cv
-import proxmoxer
 import voluptuous as vol
+from aioproxmox.exceptions import ProxmoxAuthError
 from homeassistant import config_entries
 from homeassistant.const import (
     CONF_BASE,
@@ -21,13 +21,18 @@ from homeassistant.const import (
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import selector
-from requests.exceptions import ConnectionError as RequestsConnectionError
-from requests.exceptions import ConnectTimeout, SSLError
 
-from .api import ProxmoxClient, get_api
+from .api import (
+    CONNECTION_ERRORS,
+    SSL_ERRORS,
+    CABundleError,
+    ProxmoxClient,
+    get_api,
+)
 from .const import (
     CONF_AUTO_DISCOVERY,
     CONF_BACKUP_STORAGE,
+    CONF_CA_BUNDLE,
     CONF_DISKS_ENABLE,
     CONF_ENTITY_ID_PREFIX,
     CONF_ENTITY_ID_SCHEME,
@@ -40,6 +45,7 @@ from .const import (
     CONF_NODES,
     CONF_QEMU,
     CONF_REALM,
+    CONF_SENSOR_ROUNDING,
     CONF_STORAGE,
     CONF_TASKS_ENABLE,
     CONF_TOKEN_NAME,
@@ -52,6 +58,9 @@ from .const import (
     DEFAULT_VERIFY_SSL,
     DOMAIN,
     LOGGER,
+    ROUNDING_DISPLAYED,
+    ROUNDING_NONE,
+    ROUNDING_WHOLE_PERCENT,
     SCHEME_EXTENDED,
     SCHEME_STANDARD,
     UPDATE_INTERVAL,
@@ -75,6 +84,7 @@ SCHEMA_HOST_BASE: vol.Schema = vol.Schema(
 SCHEMA_HOST_SSL: vol.Schema = vol.Schema(
     {
         vol.Required(CONF_VERIFY_SSL, default=DEFAULT_VERIFY_SSL): bool,
+        vol.Optional(CONF_CA_BUNDLE, default=""): str,
     }
 )
 # The two realms every installation has, offered as a pick-list; anything
@@ -140,6 +150,17 @@ def _update_interval_selector() -> selector.SelectSelector:
     )
 
 
+def _sensor_rounding_selector() -> selector.SelectSelector:
+    """Offer how far sensor states are rounded as a translated pick-list."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[ROUNDING_DISPLAYED, ROUNDING_WHOLE_PERCENT, ROUNDING_NONE],
+            translation_key=CONF_SENSOR_ROUNDING,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
 def _entity_id_scheme_selector() -> selector.SelectSelector:
     """Offer standard or extended entity ids as a translated pick-list."""
     return selector.SelectSelector(
@@ -190,9 +211,11 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
             realm: str = str(user_input.get(CONF_REALM))
             password: str = str(user_input.get(CONF_PASSWORD))
             verify_ssl = user_input.get(CONF_VERIFY_SSL)
+            ca_bundle = str(user_input.get(CONF_CA_BUNDLE, "")).strip()
 
             try:
                 self._proxmox_client = ProxmoxClient(
+                    self.hass,
                     host=host,
                     port=port,
                     user=user,
@@ -200,17 +223,18 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
                     realm=realm,
                     password=password,
                     verify_ssl=verify_ssl,
+                    ca_bundle=ca_bundle,
                 )
 
-                await self.hass.async_add_executor_job(
-                    self._proxmox_client.build_client
-                )
+                await self._proxmox_client.build_client()
 
-            except proxmoxer.AuthenticationError:
+            except ProxmoxAuthError:
                 errors[CONF_USERNAME] = "auth_error"
-            except SSLError:
+            except CABundleError:
+                errors[CONF_CA_BUNDLE] = "ca_bundle_invalid"
+            except SSL_ERRORS:
                 errors[CONF_VERIFY_SSL] = "ssl_rejection"
-            except (ConnectTimeout, RequestsConnectionError):
+            except CONNECTION_ERRORS:
                 errors[CONF_HOST] = "cant_connect"
             except Exception:  # pylint: disable=broad-except
                 errors[CONF_BASE] = "general_error"
@@ -226,6 +250,7 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
                 config_data[CONF_PASSWORD] = user_input.get(CONF_PASSWORD)
                 config_data[CONF_REALM] = user_input.get(CONF_REALM)
                 config_data[CONF_VERIFY_SSL] = user_input.get(CONF_VERIFY_SSL)
+                config_data[CONF_CA_BUNDLE] = ca_bundle
 
                 self.hass.config_entries.async_update_entry(
                     self.config_entry,
@@ -268,10 +293,12 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
             realm = str(user_input.get(CONF_HA_ADMIN_REALM, DEFAULT_REALM))
             password = str(user_input.get(CONF_HA_ADMIN_PASSWORD, "")).strip()
             verify_ssl = self.config_entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
+            ca_bundle = self.config_entry.data.get(CONF_CA_BUNDLE, "")
 
             if user and password:
                 try:
                     cluster_client = ProxmoxClient(
+                        self.hass,
                         host=host,
                         port=port,
                         user=user,
@@ -279,15 +306,16 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
                         realm=realm,
                         password=password,
                         verify_ssl=verify_ssl,
+                        ca_bundle=ca_bundle,
                     )
 
-                    await self.hass.async_add_executor_job(cluster_client.build_client)
+                    await cluster_client.build_client()
 
-                except proxmoxer.AuthenticationError:
+                except ProxmoxAuthError:
                     errors[CONF_HA_ADMIN_USERNAME] = "auth_error"
-                except SSLError:
+                except SSL_ERRORS:
                     errors[CONF_BASE] = "ssl_rejection"
-                except (ConnectTimeout, RequestsConnectionError):
+                except CONNECTION_ERRORS:
                     errors[CONF_BASE] = "cant_connect"
                 except Exception:  # pylint: disable=broad-except
                     errors[CONF_BASE] = "general_error"
@@ -356,9 +384,11 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
             realm = self.config_entry.data[CONF_REALM]
             password = self.config_entry.data[CONF_PASSWORD]
             verify_ssl = self.config_entry.data[CONF_VERIFY_SSL]
+            ca_bundle = self.config_entry.data.get(CONF_CA_BUNDLE, "")
 
             try:
                 self._proxmox_client = ProxmoxClient(
+                    self.hass,
                     host=host,
                     port=port,
                     user=user,
@@ -366,25 +396,22 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
                     realm=realm,
                     password=password,
                     verify_ssl=verify_ssl,
+                    ca_bundle=ca_bundle,
                 )
 
-                await self.hass.async_add_executor_job(
-                    self._proxmox_client.build_client
-                )
-            except proxmoxer.backends.https.AuthenticationError:
+                await self._proxmox_client.build_client()
+            except ProxmoxAuthError:
                 return self.async_abort(reason="auth_error")
-            except SSLError:
+            except SSL_ERRORS:
                 return self.async_abort(reason="ssl_rejection")
-            except (ConnectTimeout, RequestsConnectionError):
+            except CONNECTION_ERRORS:
                 return self.async_abort(reason="cant_connect")
             except Exception:  # pylint: disable=broad-except
                 return self.async_abort(reason="general_error")
 
             proxmox = self._proxmox_client.get_api_client()
 
-            resources = await self.hass.async_add_executor_job(
-                get_api, proxmox, "cluster/resources"
-            )
+            resources = await get_api(proxmox, "cluster/resources")
 
             resource_qemu = {}
             resource_lxc = {}
@@ -512,6 +539,12 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
                                 options.get(CONF_UPDATE_INTERVAL, UPDATE_INTERVAL)
                             ),
                         ): _update_interval_selector(),
+                        vol.Required(
+                            CONF_SENSOR_ROUNDING,
+                            default=options.get(
+                                CONF_SENSOR_ROUNDING, ROUNDING_DISPLAYED
+                            ),
+                        ): _sensor_rounding_selector(),
                         vol.Optional(
                             CONF_GUEST_FILE_PATH,
                             description={
@@ -554,6 +587,9 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
             CONF_UPDATE_INTERVAL: int(
                 user_input.get(CONF_UPDATE_INTERVAL, UPDATE_INTERVAL)
             ),
+            CONF_SENSOR_ROUNDING: user_input.get(
+                CONF_SENSOR_ROUNDING, ROUNDING_DISPLAYED
+            ),
             CONF_GUEST_FILE_PATH: (user_input.get(CONF_GUEST_FILE_PATH) or "").strip(),
             CONF_BACKUP_STORAGE: (user_input.get(CONF_BACKUP_STORAGE) or "").strip(),
             CONF_ENTITY_ID_SCHEME: user_input.get(
@@ -578,6 +614,7 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
         data = self.config_entry.data
         try:
             self._proxmox_client = ProxmoxClient(
+                self.hass,
                 host=data[CONF_HOST],
                 port=data[CONF_PORT],
                 user=data[CONF_USERNAME],
@@ -585,20 +622,19 @@ class ProxmoxOptionsFlowHandler(config_entries.OptionsFlow):
                 realm=data[CONF_REALM],
                 password=data[CONF_PASSWORD],
                 verify_ssl=data[CONF_VERIFY_SSL],
+                ca_bundle=data.get(CONF_CA_BUNDLE, ""),
             )
-            await self.hass.async_add_executor_job(self._proxmox_client.build_client)
-        except proxmoxer.backends.https.AuthenticationError:
+            await self._proxmox_client.build_client()
+        except ProxmoxAuthError:
             return self.async_abort(reason="auth_error")
-        except SSLError:
+        except SSL_ERRORS:
             return self.async_abort(reason="ssl_rejection")
-        except (ConnectTimeout, RequestsConnectionError):
+        except CONNECTION_ERRORS:
             return self.async_abort(reason="cant_connect")
         except Exception:  # pylint: disable=broad-except
             return self.async_abort(reason="general_error")
         proxmox = self._proxmox_client.get_api_client()
-        resources = await self.hass.async_add_executor_job(
-            get_api, proxmox, "cluster/resources"
-        )
+        resources = await get_api(proxmox, "cluster/resources")
         return resources if isinstance(resources, list) else []
 
     async def async_remove_device(
@@ -798,6 +834,7 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             host: str = str(self._reauth_entry.data[CONF_HOST])
             port: int = int(str(self._reauth_entry.data[CONF_PORT]))
             verify_ssl: bool = bool(self._reauth_entry.data[CONF_VERIFY_SSL])
+            ca_bundle = self._reauth_entry.data.get(CONF_CA_BUNDLE, "")
             user: str = str(user_input.get(CONF_USERNAME))
             token_name: str = str(user_input.get(CONF_TOKEN_NAME))
             realm: str = str(user_input.get(CONF_REALM))
@@ -805,6 +842,7 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             try:
                 self._proxmox_client = ProxmoxClient(
+                    self.hass,
                     host=host,
                     port=port,
                     user=user,
@@ -812,17 +850,16 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     realm=realm,
                     password=password,
                     verify_ssl=verify_ssl,
+                    ca_bundle=ca_bundle,
                 )
 
-                await self.hass.async_add_executor_job(
-                    self._proxmox_client.build_client
-                )
+                await self._proxmox_client.build_client()
 
-            except proxmoxer.backends.https.AuthenticationError:
+            except ProxmoxAuthError:
                 errors[CONF_USERNAME] = "auth_error"
-            except SSLError:
+            except SSL_ERRORS:
                 errors[CONF_BASE] = "ssl_rejection"
-            except (ConnectTimeout, RequestsConnectionError):
+            except CONNECTION_ERRORS:
                 errors[CONF_BASE] = "cant_connect"
             except Exception:  # pylint: disable=broad-except
                 errors[CONF_BASE] = "general_error"
@@ -872,10 +909,12 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             realm: str = str(user_input.get(CONF_REALM))
             password: str = str(user_input.get(CONF_PASSWORD))
             verify_ssl = user_input.get(CONF_VERIFY_SSL)
+            ca_bundle = str(user_input.get(CONF_CA_BUNDLE, "")).strip()
 
             try:
                 refuse_url_as_host(host)
                 self._proxmox_client = ProxmoxClient(
+                    self.hass,
                     host=host,
                     port=port,
                     user=user,
@@ -883,19 +922,20 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     realm=realm,
                     password=password,
                     verify_ssl=verify_ssl,
+                    ca_bundle=ca_bundle,
                 )
 
-                await self.hass.async_add_executor_job(
-                    self._proxmox_client.build_client
-                )
+                await self._proxmox_client.build_client()
 
             except HostIsURLError:
                 errors[CONF_HOST] = "host_is_url"
-            except proxmoxer.AuthenticationError:
+            except ProxmoxAuthError:
                 errors[CONF_USERNAME] = "auth_error"
-            except SSLError:
+            except CABundleError:
+                errors[CONF_CA_BUNDLE] = "ca_bundle_invalid"
+            except SSL_ERRORS:
                 errors[CONF_VERIFY_SSL] = "ssl_rejection"
-            except (ConnectTimeout, RequestsConnectionError):
+            except CONNECTION_ERRORS:
                 errors[CONF_HOST] = "cant_connect"
             except Exception:  # pylint: disable=broad-except
                 errors[CONF_BASE] = "general_error"
@@ -913,6 +953,7 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 config_data[CONF_PASSWORD] = user_input.get(CONF_PASSWORD)
                 config_data[CONF_REALM] = user_input.get(CONF_REALM)
                 config_data[CONF_VERIFY_SSL] = user_input.get(CONF_VERIFY_SSL)
+                config_data[CONF_CA_BUNDLE] = ca_bundle
 
                 self.hass.config_entries.async_update_entry(
                     self._reconfig_entry,
@@ -963,6 +1004,7 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             password = user_input.get(CONF_PASSWORD, "")
             realm = user_input.get(CONF_REALM, DEFAULT_REALM)
             verify_ssl = user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
+            ca_bundle = str(user_input.get(CONF_CA_BUNDLE, "")).strip()
 
             self._host = host
 
@@ -973,6 +1015,7 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 try:
                     refuse_url_as_host(host)
                     self._proxmox_client = ProxmoxClient(
+                        self.hass,
                         host=host,
                         port=port,
                         user=username,
@@ -980,19 +1023,20 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         realm=realm,
                         password=password,
                         verify_ssl=verify_ssl,
+                        ca_bundle=ca_bundle,
                     )
 
-                    await self.hass.async_add_executor_job(
-                        self._proxmox_client.build_client
-                    )
+                    await self._proxmox_client.build_client()
 
                 except HostIsURLError:
                     errors[CONF_HOST] = "host_is_url"
-                except proxmoxer.backends.https.AuthenticationError:
+                except ProxmoxAuthError:
                     errors[CONF_USERNAME] = "auth_error"
-                except SSLError:
+                except CABundleError:
+                    errors[CONF_CA_BUNDLE] = "ca_bundle_invalid"
+                except SSL_ERRORS:
                     errors[CONF_VERIFY_SSL] = "ssl_rejection"
-                except (ConnectTimeout, RequestsConnectionError):
+                except CONNECTION_ERRORS:
                     errors[CONF_HOST] = "cant_connect"
                 except Exception:  # pylint: disable=broad-except
                     errors[CONF_BASE] = "general_error"
@@ -1005,6 +1049,7 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     self._config[CONF_PASSWORD] = password
                     self._config[CONF_REALM] = realm
                     self._config[CONF_VERIFY_SSL] = verify_ssl
+                    self._config[CONF_CA_BUNDLE] = ca_bundle
 
                     return await self.async_step_expose()
 
@@ -1081,9 +1126,7 @@ class ProxmoxVEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if (proxmox_cliente := self._proxmox_client) is not None:
                 proxmox = proxmox_cliente.get_api_client()
 
-            resources = await self.hass.async_add_executor_job(
-                get_api, proxmox, "cluster/resources"
-            )
+            resources = await get_api(proxmox, "cluster/resources")
             if resources is None:
                 return self.async_abort(reason="no_resources")
             self._expose_schema = self._build_expose_schema(resources)

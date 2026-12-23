@@ -3,12 +3,14 @@
 """
 A Proxmox API that answers each path with its own, realistic response.
 
-The older tests patch `ProxmoxResource.get` to return one guest list for
+The older tests patch `ProxmoxVE.request` to return one guest list for
 every path. That passes setup only because the migration a version-1 entry
 goes through loses the node name, so the node paths are never really
 exercised; give the mock a real node and the disk lookup falls over the
-guest list. This fake keeps a route table keyed by the path after
-`/api2/json/`, exactly as the integration spells it, query string included.
+guest list. This fake keeps a route table keyed by the path exactly as the
+integration spells it, query string included, and answers the library's
+single-attempt request - so the library's own login, ticket renewal and
+failover run as they would against a real cluster.
 
 `default_routes()` describes one node, `pve`, with a VM, a container, two
 storages, one disk, one ZFS pool, pending updates and a finished backup.
@@ -18,20 +20,89 @@ Every value is invented; the shapes follow the Proxmox VE 9 API.
 from __future__ import annotations
 
 import copy
+import ssl
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
-from proxmoxer.core import ResourceException
-from requests.exceptions import ConnectionError as RequestsConnectionError
-from requests.exceptions import RequestException, SSLError
+import aiohttp
+from aiohttp.client_reqrep import ConnectionKey
+from aioproxmox import _translate_client_errors
+from aioproxmox.exceptions import (
+    ProxmoxAPIError,
+    ProxmoxAuthError,
+    ProxmoxNodeUnreachableError,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-API_ROOT = "/api2/json/"
+    from aioproxmox import ProxmoxHTTPAuth, ProxmoxVE
 
 NODE = "pve"
+
+
+def api_error(
+    status: int, reason: str, message: str, path: str = ""
+) -> ProxmoxAPIError:
+    """
+    Return what the library raises for an answer with `status`.
+
+    Proxmox puts the reason into the HTTP status line - "Permission check
+    failed (/nodes/pve, Sys.PowerMgmt)" - and the library keeps it; the
+    three arguments mirror what proxmoxer's ResourceException took, so a
+    route table reads the same as before.
+    """
+    text = message or reason
+    return ProxmoxAPIError(status, text, path)
+
+
+def _as_the_library_raises(error: ProxmoxAPIError) -> Exception:
+    """Return the error the library raises for an answer with this status."""
+    if isinstance(error, ProxmoxAuthError | ProxmoxNodeUnreachableError):
+        return error
+    if error.status == 401:
+        return ProxmoxAuthError(f"Couldn't authenticate to {error.endpoint}: Code 401")
+    if error.status in {595, 596}:
+        message = str(error).split(": ", 1)[-1]
+        return ProxmoxNodeUnreachableError(error.status, message, error.endpoint)
+    return error
+
+
+def _connection_key(host: str = "192.168.10.101") -> ConnectionKey:
+    """Return the connection key an aiohttp connector error wants."""
+    return ConnectionKey(
+        host=host,
+        port=8006,
+        is_ssl=True,
+        ssl=True,
+        proxy=None,
+        proxy_auth=None,
+        proxy_headers_hash=None,
+        server_hostname=None,
+    )
+
+
+def connection_refused(host: str = "192.168.10.101") -> aiohttp.ClientConnectorError:
+    """Return the error aiohttp raises for a host that does not answer."""
+    return aiohttp.ClientConnectorError(
+        _connection_key(host), OSError(111, f"{host} refused the connection")
+    )
+
+
+def _host_of(base_url: str) -> str:
+    """Return the host of an API URL, spelled the way the library keeps it."""
+    return urlsplit(base_url).netloc.rsplit(":", 1)[0]
+
+
+def ssl_rejection(host: str = "192.168.10.101") -> aiohttp.ClientSSLError:
+    """Return the error aiohttp raises for a certificate it does not accept."""
+    return aiohttp.ClientConnectorCertificateError(
+        _connection_key(host), ssl.SSLCertVerificationError("self-signed certificate")
+    )
+
+
 NOW = 1767225600  # 2026-01-01 00:00:00 UTC, as the task log would report it
 
 STORAGE_LOCAL = {
@@ -225,14 +296,14 @@ def default_routes() -> dict[str, Any]:
             {
                 "id": "cluster",
                 "name": "pve-cluster",
-                "nodes": 2,
+                "nodes": 3,
                 "quorate": 1,
                 "type": "cluster",
             },
             {
                 "id": f"node/{NODE}",
                 "name": NODE,
-                "ip": "192.0.2.10",
+                "ip": "192.168.10.101",
                 "local": 1,
                 "online": 1,
                 "type": "node",
@@ -240,6 +311,14 @@ def default_routes() -> dict[str, Any]:
             {
                 "id": "node/pve2",
                 "name": "pve2",
+                "ip": "192.0.2.10",
+                "local": 0,
+                "online": 1,
+                "type": "node",
+            },
+            {
+                "id": "node/pve3",
+                "name": "pve3",
                 "ip": "192.0.2.11",
                 "local": 0,
                 "online": 1,
@@ -507,7 +586,7 @@ def add_guest(routes: dict[str, Any], kind: str, vmid: int, name: str) -> None:
     routes[f"nodes/{NODE}/{kind}/{vmid}/status/current"] = status(vmid, name)
     routes[f"nodes/{NODE}/{kind}/{vmid}/config?current=1"] = {}
     if kind == "qemu":
-        routes[f"nodes/{NODE}/qemu/{vmid}/agent/get-fsinfo"] = ResourceException(
+        routes[f"nodes/{NODE}/qemu/{vmid}/agent/get-fsinfo"] = api_error(
             500, "Internal Server Error", "QEMU guest agent is not running"
         )
 
@@ -547,51 +626,99 @@ class Answers:
 
 
 class FakeProxmox:
-    """Answers `ProxmoxResource._request` from a route table."""
+    """Answers `ProxmoxVE._request_once` from a route table."""
 
     def __init__(self, routes: dict[str, Any] | None = None) -> None:
         """Start with the default routes unless given others."""
         self.routes = default_routes() if routes is None else routes
         self.calls: list[tuple[str, str, dict | None, dict | None]] = []
         # Hosts that refuse every connection, for the failover tests. The
-        # host is read off the request URL, so the same table serves every
+        # host is read off the request, so the same table serves every
         # node of the pretend cluster.
         self.dead_hosts: set[str] = set()
-        # What a host in `dead_hosts` fails with.
-        self.dead_error: type[RequestException] = RequestsConnectionError
+        # Hosts that take a request and never answer it: what is left of a
+        # node that was switched off while the connection stood.
+        self.silent_hosts: set[str] = set()
         # Hosts whose certificate does not hold the name they are asked by:
         # an ACME certificate names the node, never its address.
         self.ssl_rejecting_hosts: set[str] = set()
+        # Hosts that are there but turn the password down (401), or fail the
+        # login with another status (503): a `pam` password is set per node.
+        self.login_refusing_hosts: set[str] = set()
+        self.login_failing_hosts: set[str] = set()
         self.hosts_seen: list[str] = []
+        # The hosts a password login was sent to, in order.
+        self.logins: list[str] = []
         # Raised on the next POST, for tests of a refused command.
         self.post_error: Exception | None = None
 
-    def request(
+    async def request(  # noqa: PLR0917 - the library's own signature
         self,
-        resource: Any,
+        proxmox: ProxmoxVE,
         method: str,
-        data: dict | None = None,
+        path: str,
+        json_data: dict | None = None,
         params: dict | None = None,
+        timeout: float | None = None,  # noqa: ASYNC109 - the library's own
+        *,
+        base_url: str | None = None,
+        credentials: bool = True,
     ) -> Any:
-        """Answer one request the way the real API would, or refuse it."""
-        url = resource._store["base_url"]  # noqa: SLF001
-        path = url.split(API_ROOT, 1)[1] if API_ROOT in url else url
-        host = url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]
+        """
+        Answer one request the way the real API would, or refuse it.
+
+        `timeout` is what the library passes for the short probes that ask
+        a host whether it is there; the fake answers either way. `base_url`
+        comes with a probe of another host: the library asks it by its own
+        address and stays where it is, so the answer is that host's.
+        `credentials` is False for that probe from aioproxmox 0.2.2 on; the
+        fake sends none either way.
+
+        What it raises is turned into what the library's own single
+        attempt raises: aiohttp errors become ProxmoxConnectionError and
+        its kin, a 401 is a ProxmoxAuthError, and 595 and 596 are
+        ProxmoxNodeUnreachableError. A route table can keep spelling them
+        the way the API answers.
+        """
+        url = base_url or proxmox.base_url
+        host = proxmox.host if base_url is None else _host_of(base_url)
+        with _translate_client_errors(url):
+            try:
+                return self._answer(host, method, path, json_data, params)
+            except ProxmoxAPIError as error:
+                translated = _as_the_library_raises(error)
+                if translated is error:
+                    raise
+                raise translated from error
+
+    def _answer(
+        self,
+        host: str,
+        method: str,
+        path: str,
+        json_data: dict | None,
+        params: dict | None,
+    ) -> Any:
+        """Return the route's answer to a request sent to `host`, or raise it."""
         self.hosts_seen.append(host)
         if host in self.dead_hosts:
-            msg = f"{host} did not answer"
-            raise self.dead_error(msg)
+            raise connection_refused(host)
+        if host in self.silent_hosts:
+            raise TimeoutError
         if host in self.ssl_rejecting_hosts:
-            msg = f"certificate is not valid for {host}"
-            raise SSLError(msg)
-        self.calls.append((method, path, data, params))
+            raise ssl_rejection(host)
+        if method == "GET" and path == "access/ticket":
+            # The probe from aioproxmox 0.2.2 on: Proxmox answers it to
+            # anyone, with `{"data": null}`. Not a read of the integration.
+            return None
+        self.calls.append((method, path, json_data, params))
         if method != "GET":
             if self.post_error is not None:
                 raise self.post_error
             return f"UPID:{NODE}:0000FFFF:0000FFFF:69554D00:{path.rsplit('/', 1)[-1]}::root@pam:"
         if path not in self.routes:
             msg = f"no fake route for GET {path}"
-            raise ResourceException(404, "Not Found", msg)
+            raise api_error(404, "Not Found", msg, path)
         answer = self.routes[path]
         if isinstance(answer, Answers):
             answer = answer.next()
@@ -599,16 +726,28 @@ class FakeProxmox:
             raise answer
         return copy.deepcopy(answer)
 
-    def login(self, auth: Any, **_: Any) -> None:
-        """Accept every password, on a host that is there to check it."""
-        host = auth.base_url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]
-        self.hosts_seen.append(host)
+    async def login(self, auth: ProxmoxHTTPAuth, **_kwargs: Any) -> None:
+        """
+        Log in on the host the login is pointed at, or fail there.
+
+        A host that is down fails the login as it fails any request, and a
+        host can turn the password down or answer with an error of its own.
+        """
+        host = _host_of(auth.base_url)
+        self.logins.append(host)
         if host in self.dead_hosts:
-            msg = f"{host} refused the connection"
-            raise RequestsConnectionError(msg)
+            raise connection_refused(host)
+        if host in self.silent_hosts:
+            raise TimeoutError
         if host in self.ssl_rejecting_hosts:
-            msg = f"certificate is not valid for {host}"
-            raise SSLError(msg)
+            raise ssl_rejection(host)
+        if host in self.login_refusing_hosts:
+            msg = (
+                f"Couldn't authenticate user to {auth.base_url}/access/ticket: Code 401"
+            )
+            raise ProxmoxAuthError(msg)
+        if host in self.login_failing_hosts:
+            raise ProxmoxAPIError(503, "Service Unavailable", "access/ticket")
 
     def paths(self, method: str = "GET") -> list[str]:
         """Return the paths requested with `method`, in order."""
@@ -616,15 +755,15 @@ class FakeProxmox:
 
     @contextmanager
     def patched(self) -> Iterator[FakeProxmox]:
-        """Route every proxmoxer request here, the login included."""
+        """Route every request here, the password login included."""
         with (
             patch(
-                "proxmoxer.ProxmoxResource._request",
+                "aioproxmox.ProxmoxVE._request_once",
                 autospec=True,
                 side_effect=self.request,
             ),
             patch(
-                "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+                "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
                 autospec=True,
                 side_effect=self.login,
             ),

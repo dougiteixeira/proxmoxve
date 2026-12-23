@@ -4,12 +4,14 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
 import homeassistant.util.dt as dt_util
 from homeassistant.components.sensor import (
+    UNIT_CONVERTERS,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -33,9 +35,12 @@ from .const import (
     CONF_LXC,
     CONF_NODES,
     CONF_QEMU,
+    CONF_SENSOR_ROUNDING,
     CONF_STORAGE,
     COORDINATORS,
     RESOURCE_CALLBACKS,
+    ROUNDING_NONE,
+    ROUNDING_WHOLE_PERCENT,
     UNDEFINED,
     ProxmoxKeyAPIParse,
     ProxmoxType,
@@ -2112,7 +2117,61 @@ class ProxmoxSensorEntity(ProxmoxEntity, SensorEntity):
         if (conversion := self.entity_description.conversion_fn) is not None:
             native_value = conversion(native_value)
 
-        return self._hold_steady(native_value)
+        return self._hold_steady(self._rounded(native_value))
+
+    def _rounded(self, native_value: Any) -> Any:
+        """
+        Round a figure to the decimals the sensor shows.
+
+        Proxmox reports usage with fifteen digits, so nearly every poll
+        was a new state and Home Assistant wrote a new row, while the
+        figure on the dashboard stood still. The option keeps every digit,
+        or takes percentages down to whole numbers.
+
+        A size counted in bytes and shown in gigabytes is rounded to the
+        step its last shown decimal stands for, 10 MB at two decimals:
+        Home Assistant converts the unit without rounding. A duration
+        shown in minutes keeps its seconds: it does not move between polls.
+        """
+        if (
+            isinstance(native_value, bool)
+            or not isinstance(native_value, (int, float))
+            or not math.isfinite(native_value)
+        ):
+            return native_value
+        config_entry = getattr(self.coordinator, "config_entry", None)
+        rounding = (
+            config_entry.options.get(CONF_SENSOR_ROUNDING) if config_entry else None
+        )
+        if rounding == ROUNDING_NONE:
+            return native_value
+        description = self.entity_description
+        precision = description.suggested_display_precision
+        if (
+            rounding == ROUNDING_WHOLE_PERCENT
+            and description.native_unit_of_measurement == PERCENTAGE
+        ):
+            precision = 0
+        if precision is None:
+            return native_value
+        shown = description.suggested_unit_of_measurement
+        if (
+            description.device_class == SensorDeviceClass.DATA_SIZE
+            and shown is not None
+            and shown != description.native_unit_of_measurement
+            and (converter := UNIT_CONVERTERS.get(description.device_class))
+        ):
+            step = converter.convert(
+                10.0**-precision, shown, description.native_unit_of_measurement
+            )
+            if step < 1:
+                return native_value
+            return round(round(native_value / step) * step)
+        if not isinstance(native_value, float):
+            return native_value
+        if precision == 0:
+            return round(native_value)
+        return round(native_value, precision)
 
     def _hold_steady(self, native_value: Any) -> Any:
         """

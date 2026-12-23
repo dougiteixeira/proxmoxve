@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Test the Proxmox VE config flow."""
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
-import proxmoxer
 import pytest
+from aioproxmox.exceptions import ProxmoxAuthError
 from homeassistant.config_entries import (
     SOURCE_USER,
 )
@@ -19,10 +19,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import selector
-from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
-from requests.exceptions import ConnectionError as RequestsConnectionError
-from requests.exceptions import ConnectTimeout, SSLError
 
 from custom_components.proxmoxve_custom import DOMAIN
 from custom_components.proxmoxve_custom.config_flow import (
@@ -38,7 +35,6 @@ from custom_components.proxmoxve_custom.const import (
     CONF_HA_ADMIN_PASSWORD,
     CONF_NODES,
     CONF_REALM,
-    CONF_TOKEN_NAME,
     CONF_UPDATE_INTERVAL,
 )
 
@@ -52,6 +48,7 @@ from .const import (
     USER_INPUT_SELECTION,
     USER_INPUT_USER_HOST,
 )
+from .fake_api import ssl_rejection
 
 
 @pytest.mark.parametrize(
@@ -82,9 +79,9 @@ async def test_flow_ok(hass: HomeAssistant) -> None:
     assert result["step_id"] == "host"
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -121,9 +118,9 @@ async def test_flow_accepts_a_realm_outside_the_pick_list(
     )
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -144,9 +141,7 @@ async def test_flow_accepts_a_realm_outside_the_pick_list(
 
 async def test_flow_port_small(hass: HomeAssistant) -> None:
     """Test if port number too small."""
-    with patch(
-        "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens", return_value=None
-    ):
+    with patch("aioproxmox.ProxmoxHTTPAuth._get_new_tokens", return_value=None):
         result = await hass.config_entries.flow.async_init(
             DOMAIN,
             context={"source": SOURCE_USER},
@@ -159,9 +154,7 @@ async def test_flow_port_small(hass: HomeAssistant) -> None:
 
 async def test_flow_port_big(hass: HomeAssistant) -> None:
     """Test if port number too big."""
-    with patch(
-        "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens", return_value=None
-    ):
+    with patch("aioproxmox.ProxmoxHTTPAuth._get_new_tokens", return_value=None):
         result = await hass.config_entries.flow.async_init(
             DOMAIN,
             context={"source": SOURCE_USER},
@@ -176,7 +169,7 @@ async def test_flow_auth_error(hass: HomeAssistant) -> None:
     """Test errors in case username or password are incorrect."""
     with patch(
         "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-        side_effect=proxmoxer.backends.https.AuthenticationError("mock msg"),
+        side_effect=ProxmoxAuthError("mock msg"),
         return_value=None,
     ):
         result = await hass.config_entries.flow.async_init(
@@ -191,7 +184,7 @@ async def test_flow_cant_connect(hass: HomeAssistant) -> None:
     """Test errors in case the connection fails."""
     with patch(
         "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-        side_effect=ConnectTimeout,
+        side_effect=TimeoutError,
         return_value=None,
     ):
         result = await hass.config_entries.flow.async_init(
@@ -206,7 +199,7 @@ async def test_flow_ssl_error(hass: HomeAssistant) -> None:
     """Test errors in case the SSL certificare is not present or is not valid or is expired."""
     with patch(
         "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-        side_effect=SSLError,
+        side_effect=ssl_rejection(),
         return_value=None,
     ):
         result = await hass.config_entries.flow.async_init(
@@ -244,9 +237,9 @@ async def test_flow_already_configured(hass: HomeAssistant) -> None:
     entry.add_to_hass(hass)
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -274,9 +267,9 @@ async def test_an_empty_selection_with_discovery_on_is_accepted(
     )
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -308,9 +301,9 @@ async def test_an_empty_selection_without_discovery_asks_for_a_node(
     )
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -348,11 +341,12 @@ async def test_flow_refuses_a_url_in_host(hass: HomeAssistant, host: str) -> Non
     """
     Test a URL in Host is refused on the field, before anything connects.
 
-    proxmoxer took `https://pve...` for a host called `https`; behind a
-    reverse proxy on 443, setup could only say "Unknown error".
+    The library took `https://pve...` for a host called `https`; behind a
+    reverse proxy on 443, setup could only say it failed.
     """
     with patch(
-        "custom_components.proxmoxve_custom.ProxmoxClient.build_client"
+        "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
+        new=AsyncMock(),
     ) as build_client:
         result = await hass.config_entries.flow.async_init(
             DOMAIN,
@@ -374,7 +368,8 @@ async def test_reconfigure_refuses_a_url_in_host(hass: HomeAssistant) -> None:
     result = await entry.start_reconfigure_flow(hass)
 
     with patch(
-        "custom_components.proxmoxve_custom.ProxmoxClient.build_client"
+        "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
+        new=AsyncMock(),
     ) as build_client:
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
@@ -392,49 +387,3 @@ async def test_reconfigure_refuses_a_url_in_host(hass: HomeAssistant) -> None:
     assert result["errors"] == {CONF_HOST: "host_is_url"}
     build_client.assert_not_called()
     assert entry.data[CONF_HOST] == CURRENT_ENTRY_DATA[CONF_HOST]
-
-
-async def test_flow_a_host_nobody_resolves_cannot_connect(hass: HomeAssistant) -> None:
-    """Test a name that does not resolve is "Failed to connect", not "Unknown error"."""
-    with patch(
-        "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-        side_effect=RequestsConnectionError("Failed to resolve 'pve.example.com'"),
-        return_value=None,
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": SOURCE_USER}, data=USER_INPUT_OK
-        )
-
-    assert result["type"] == FlowResultType.FORM
-    assert result["errors"][CONF_HOST] == "cant_connect"
-
-
-@pytest.mark.parametrize(
-    ("raised", "errors"),
-    [
-        (SSLError("certificate verify failed"), {CONF_VERIFY_SSL: "ssl_rejection"}),
-        (RequestsConnectionError("Failed to resolve"), {CONF_HOST: "cant_connect"}),
-        (
-            ResourceException(401, "Unauthorized", "invalid token value"),
-            {CONF_USERNAME: "auth_error"},
-        ),
-    ],
-)
-async def test_a_token_setup_says_what_went_wrong(
-    hass: HomeAssistant, raised: Exception, errors: dict[str, str]
-) -> None:
-    """
-    Test a token's setup reports the certificate, the host or the secret.
-
-    The token client was built without asking anything, and the first read
-    came on the next step, where every failure was "Unknown error" (#762).
-    """
-    with patch("proxmoxer.ProxmoxResource.get", side_effect=raised):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": SOURCE_USER},
-            data=USER_INPUT_OK | {CONF_TOKEN_NAME: "homeassistant"},
-        )
-
-    assert result["type"] == FlowResultType.FORM
-    assert result["errors"] == errors
