@@ -18,7 +18,6 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import UpdateFailed
-from proxmoxer.core import ResourceException
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom.const import (
@@ -35,7 +34,7 @@ from custom_components.proxmoxve_custom.coordinator import (
 )
 from custom_components.proxmoxve_custom.issues import FORBIDDEN, RESOURCE_ISSUES
 
-from .fake_api import NODE, FakeProxmox
+from .fake_api import NODE, FakeProxmox, api_error
 from .test_setup_full import _setup
 
 DISK_LIST = f"nodes/{NODE}/disks/list"
@@ -208,6 +207,7 @@ async def test_the_next_burst_reads_the_disk_list_afresh(
     await _setup(hass, current_entry)
     (disk,) = current_entry.runtime_data[COORDINATORS][f"{ProxmoxType.Disk}_{NODE}"]
     fake_api.routes[DISK_LIST][0]["health"] = "FAILED"
+    fake_api.routes[DISK_LIST] = [dict(fake_api.routes[DISK_LIST][0])]
 
     shared_node_list(hass, current_entry, DISK_LIST)._read_at -= RESOURCES_TTL  # noqa: SLF001
     await disk.async_refresh()
@@ -222,14 +222,13 @@ async def test_a_refused_disk_list_is_filed_for_every_disk(
     _three_disks_two_pools(fake_api)
     await _setup(hass, current_entry)
     disks = current_entry.runtime_data[COORDINATORS][f"{ProxmoxType.Disk}_{NODE}"]
-    fake_api.routes[DISK_LIST] = ResourceException(
+    fake_api.routes[DISK_LIST] = api_error(
         403, "Forbidden", "Permission check failed (/nodes/pve, Sys.Audit)"
     )
     shared_resources(hass, current_entry).forget()
     before = fake_api.paths().count(DISK_LIST)
 
     await asyncio.gather(*(disk.async_refresh() for disk in disks))
-    await hass.async_block_till_done()
 
     assert fake_api.paths().count(DISK_LIST) == before + 1
     forbidden = hass.data[DOMAIN][RESOURCE_ISSUES][current_entry.entry_id][FORBIDDEN]

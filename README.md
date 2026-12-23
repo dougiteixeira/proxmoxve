@@ -80,7 +80,7 @@ If the button doesn't work, add it by hand: Settings → Devices & Services → 
 <!-- ha-marketplace:exclude-end -->
 
 >[!NOTE]
-> **Host** is the node's name or address only, such as `pve.example.com` or `192.0.2.10` — no `https://`, no path; the form refuses a URL. **Port** is 8006, or the proxy's port (usually 443) behind a reverse proxy ([troubleshooting](docs/troubleshooting.md#failed-to-connect-or-unknown-error-during-setup)).
+> **Host** is the node's name or address only, such as `pve.example.com` or `192.0.2.10` — no `https://`, no path; the form refuses a URL. **Port** is 8006, or the proxy's port (usually 443) behind a reverse proxy ([troubleshooting](docs/troubleshooting.md#failed-to-connect-during-setup)).
 
 >[!TIP]
 > It is recommended to use token-based authentication for greater integration stability.
@@ -94,6 +94,8 @@ If the button doesn't work, add it by hand: Settings → Devices & Services → 
 
 You can check this in Proxmox under Datacenter > Permissions > Users > Realm column
 
+**Verify SSL certificate** checks the node's certificate against the public CA list and the operating system's certificate store. A cluster signs its nodes' certificates with its own CA, so either install that CA in the system store (the [Additional CA](https://github.com/Athozs/hass-additional-ca) integration does that on Home Assistant OS) or name the CA file in **CA bundle for a private CA** — a path to a PEM file, for example under `/config`. It is added on top of the public list; nothing is taken away. With verification off the field is ignored.
+
 ### Options
 
 Everything beyond the credentials lives in the integration options (Settings → Devices & services → Proxmox VE → Configure), split into the selection and an **Advanced configuration** page:
@@ -101,6 +103,7 @@ Everything beyond the credentials lives in the integration options (Settings →
 - **Add or remove nodes, VMs, containers or storages** — what is tracked. Shared storage is listed once, marked *(shared)*.
 - **Monitor physical disks** — the per-disk devices with SMART, temperature and wearout. Reading SMART wakes sleeping disks, which is why it can be switched off.
 - **Polling interval** — 30, 45, 60, 90 or 120 seconds for nodes, guests, storage and backups; certificates, subscriptions and Ceph stay hourly, failed tasks at five minutes.
+- **Round sensor states** — as displayed (default), whole percent, or unrounded; how much Home Assistant records ([details](docs/behaviour.md#how-far-sensor-states-are-rounded)).
 - **Monitor package updates** — the [update entity](docs/entities.md#package-updates); off means no `Sys.Modify` needed.
 - **Monitor failed tasks** — the [failed task sensors](docs/entities.md#failed-task-monitoring).
 - **Track everything automatically** — [discovery](docs/behaviour.md#tracking-everything-automatically): follow the cluster instead of a fixed selection.

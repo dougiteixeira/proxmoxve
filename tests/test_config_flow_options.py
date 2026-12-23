@@ -4,7 +4,7 @@
 
 from unittest.mock import patch
 
-import proxmoxer
+from aioproxmox.exceptions import ProxmoxAuthError
 from homeassistant.config_entries import (
     ConfigEntryState,
 )
@@ -17,7 +17,6 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
-from requests.exceptions import ConnectTimeout, SSLError
 
 from custom_components.proxmoxve_custom import DOMAIN
 from custom_components.proxmoxve_custom.config_flow import ProxmoxOptionsFlowHandler
@@ -29,6 +28,7 @@ from custom_components.proxmoxve_custom.const import (
     CONF_LXC,
     CONF_NODES,
     CONF_QEMU,
+    CONF_SENSOR_ROUNDING,
     CONF_STORAGE,
     CONF_UPDATE_INTERVAL,
     CONF_UPDATES_ENABLE,
@@ -42,7 +42,7 @@ from .const import (
     OPTIONS_INPUT_SELECTION,
     USER_INPUT_OPTION_AUTH,
 )
-from .fake_api import NODE, FakeProxmox
+from .fake_api import NODE, FakeProxmox, ssl_rejection
 
 
 async def test_options_flow_host_auth(hass: HomeAssistant) -> None:
@@ -75,7 +75,7 @@ async def test_options_flow_host_auth(hass: HomeAssistant) -> None:
 
         with patch(
             "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-            side_effect=proxmoxer.backends.https.AuthenticationError("mock msg"),
+            side_effect=ProxmoxAuthError("mock msg"),
             return_value=None,
         ):
             result_auth_error = await hass.config_entries.options.async_configure(
@@ -87,7 +87,7 @@ async def test_options_flow_host_auth(hass: HomeAssistant) -> None:
 
         with patch(
             "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-            side_effect=SSLError,
+            side_effect=ssl_rejection(),
             return_value=None,
         ):
             result_auth_ssl_rejection = (
@@ -103,7 +103,7 @@ async def test_options_flow_host_auth(hass: HomeAssistant) -> None:
 
         with patch(
             "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-            side_effect=ConnectTimeout,
+            side_effect=TimeoutError,
             return_value=None,
         ):
             result_auth_cant_connect = (
@@ -130,9 +130,9 @@ async def test_options_flow_host_auth(hass: HomeAssistant) -> None:
             assert result_auth_general_error["errors"][CONF_BASE] == "general_error"
 
         with (
-            patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+            patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
             patch(
-                "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+                "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
                 return_value=None,
             ),
         ):
@@ -160,9 +160,9 @@ async def test_options_flow_change_expose(
     assert mock_config_entry.state is ConfigEntryState.LOADED
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -175,9 +175,9 @@ async def test_options_flow_change_expose(
         assert result["step_id"] == "menu"
 
         with (
-            patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+            patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
             patch(
-                "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+                "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
                 return_value=None,
             ),
         ):
@@ -212,9 +212,9 @@ async def test_options_flow_change_expose_auth_error(
     assert mock_config_entry.state is ConfigEntryState.LOADED
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -228,7 +228,7 @@ async def test_options_flow_change_expose_auth_error(
 
         with patch(
             "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-            side_effect=proxmoxer.backends.https.AuthenticationError("mock msg"),
+            side_effect=ProxmoxAuthError("mock msg"),
             return_value=None,
         ):
             result = await hass.config_entries.options.async_configure(
@@ -254,9 +254,9 @@ async def test_options_flow_change_expose_ssl_rejection(
     assert mock_config_entry.state is ConfigEntryState.LOADED
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -270,7 +270,7 @@ async def test_options_flow_change_expose_ssl_rejection(
 
         with patch(
             "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-            side_effect=SSLError,
+            side_effect=ssl_rejection(),
             return_value=None,
         ):
             result = await hass.config_entries.options.async_configure(
@@ -296,9 +296,9 @@ async def test_options_flow_change_expose_cant_connect(
     assert mock_config_entry.state is ConfigEntryState.LOADED
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -312,7 +312,7 @@ async def test_options_flow_change_expose_cant_connect(
 
         with patch(
             "custom_components.proxmoxve_custom.ProxmoxClient.build_client",
-            side_effect=ConnectTimeout,
+            side_effect=TimeoutError,
             return_value=None,
         ):
             result = await hass.config_entries.options.async_configure(
@@ -338,9 +338,9 @@ async def test_options_flow_change_expose_general_error(
     assert mock_config_entry.state is ConfigEntryState.LOADED
 
     with (
-        patch("proxmoxer.ProxmoxResource.get", return_value=MOCK_GET_RESPONSE),
+        patch("aioproxmox.ProxmoxVE.request", return_value=MOCK_GET_RESPONSE),
         patch(
-            "proxmoxer.backends.https.ProxmoxHTTPAuth._get_new_tokens",
+            "aioproxmox.ProxmoxHTTPAuth._get_new_tokens",
             return_value=None,
         ),
     ):
@@ -397,6 +397,7 @@ async def test_options_flow_advanced_keeps_the_selection_and_sets_the_interval(
             CONF_UPDATE_INTERVAL: "30",
             CONF_UPDATES_ENABLE: False,
             CONF_ENTITY_ID_SCHEME: "standard",
+            CONF_SENSOR_ROUNDING: "whole_percent",
         },
     )
     await hass.async_block_till_done()
@@ -408,6 +409,7 @@ async def test_options_flow_advanced_keeps_the_selection_and_sets_the_interval(
     assert options[CONF_UPDATES_ENABLE] is False
     assert options[CONF_DISKS_ENABLE] is True
     assert options[CONF_ENTITY_ID_PREFIX] == "pve"
+    assert options[CONF_SENSOR_ROUNDING] == "whole_percent"
     # Set before, shown on the other form, untouched here.
     assert options[CONF_AUTO_DISCOVERY] is True
 

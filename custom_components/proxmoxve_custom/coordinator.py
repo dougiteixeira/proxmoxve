@@ -10,30 +10,24 @@ import json
 import re
 import time
 from datetime import datetime, timedelta
-from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import quote
 
 import homeassistant.util.dt as dt_util
+from aioproxmox.exceptions import ProxmoxAPIError, ProxmoxAuthError
 from homeassistant.const import CONF_HOST, CONF_USERNAME
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from proxmoxer import AuthenticationError, ProxmoxAPI
-from proxmoxer.core import ResourceException
-from requests.exceptions import (
-    ConnectionError as connError,
-)
-from requests.exceptions import (
-    ConnectTimeout,
-    HTTPError,
-    RetryError,
-    SSLError,
-)
-from urllib3.exceptions import ProtocolError
 
-from .api import ProxmoxClient, get_api
+from .api import (
+    CONNECTION_ERRORS,
+    auth_error_status,
+    get_api,
+    log_in_on_another_node,
+    login_refused_everywhere,
+)
 from .const import (
     CONF_GUEST_FILE_PATH,
     CONF_HA_ADMIN_USERNAME,
@@ -43,8 +37,6 @@ from .const import (
     GUEST_AGENT_REFUSALS,
     GUEST_FILE_READ_MAX_BYTES,
     LOGGER,
-    PROXMOX_CLIENT,
-    PROXMOX_HA_ADMIN_CLIENT,
     SLOW_UPDATE_INTERVAL,
     SMART_READS_PER_NODE,
     SMART_UPDATE_INTERVAL,
@@ -62,12 +54,7 @@ from .discovery import (
     resource_changes,
 )
 from .disk import disk_matches_id
-from .issues import (
-    FORBIDDEN,
-    ResourceLine,
-    note_resource,
-    note_resource_threadsafe,
-)
+from .issues import FORBIDDEN, ResourceLine, note_resource
 from .models import (
     ProxmoxBackupData,
     ProxmoxBackupInfoData,
@@ -86,11 +73,13 @@ from .models import (
     ProxmoxVMData,
     ProxmoxZFSData,
 )
+from .permissions import update_privileges
 from .storage import is_shared_storage_id, storage_entries, storage_name
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable
 
+    from aioproxmox import ProxmoxVE
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.typing import UndefinedType
@@ -1029,32 +1018,6 @@ def parse_updates(api_status: list[dict[str, Any]], node: str) -> ProxmoxUpdateD
     )
 
 
-class CurrentApiMixin:
-    """
-    Hand a coordinator the API object its client is using *now*.
-
-    A coordinator is built with the ProxmoxAPI object of the moment. When the
-    client later moves to another node of the cluster, that object points at
-    a host that is gone. Resolving through the client on every access means
-    the move reaches every coordinator without any of them being told.
-    Before setup has stored the client, or for an object no client built,
-    the one handed in is used as it is.
-    """
-
-    _proxmox: ProxmoxAPI
-    config_entry: ConfigEntry
-
-    @property
-    def proxmox(self) -> ProxmoxAPI:
-        """Return the API object to use for the next request."""
-        client = _client_for(self.config_entry, self._proxmox)
-        return client.get_api_client() if client is not None else self._proxmox
-
-    @proxmox.setter
-    def proxmox(self, proxmox: ProxmoxAPI) -> None:
-        self._proxmox = proxmox
-
-
 def poll_interval(config_entry: ConfigEntry) -> timedelta:
     """
     Return the interval of the coordinators that follow the cluster live.
@@ -1092,6 +1055,11 @@ PVEPROXY_BUSY: Final = frozenset({596, 597})
 # data and for the pools - and a repair naming the node would send the
 # user round in circles.
 ROOT_CHECKED_READS: Final = ("/disks/smart", "/disks/zfs")
+# The two node reads that answer with a whole list where each coordinator
+# wants one row of it: every disk and every pool has a coordinator of its
+# own. Proxmox asks each drive for its health to build the disk list,
+# which takes seconds on a node with many of them.
+NODE_LIST_READS: Final = ("/disks/list", "/disks/zfs")
 
 
 class SharedRead:
@@ -1156,19 +1124,20 @@ class SharedResources:
         self._read_at: float = -RESOURCES_TTL
         self._rows: list[dict[str, Any]] | None = None
         self._failure: str | None = None
+        # The nodes the cluster last reported as anything but online.
+        self.nodes_off: frozenset[str] = frozenset()
         # The disk and pool lists of the entry's nodes, by API path.
         self.node_lists: dict[str, SharedRead] = {}
         # What a node's drives queue for to read their SMART log, by node.
         self.smart_slots: dict[str, asyncio.Semaphore] = {}
-        # The nodes the cluster last reported as anything but online.
-        # Read from another thread, so it is replaced, never edited.
-        self.nodes_off: frozenset[str] = frozenset()
+        # Each node's pve-manager version, as its last refresh read it.
+        self.node_versions: dict[str, str] = {}
 
     async def get(
         self,
         hass: HomeAssistant,
         config_entry: ConfigEntry,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         resource_type: str | None = None,
         *,
         fresh: bool = False,
@@ -1182,8 +1151,7 @@ class SharedResources:
         async with self._lock:
             if fresh or time.monotonic() - self._read_at >= RESOURCES_TTL:
                 try:
-                    rows = await hass.async_add_executor_job(
-                        poll_api,
+                    rows = await poll_api(
                         hass,
                         config_entry,
                         proxmox,
@@ -1271,7 +1239,7 @@ def smart_slots(
 async def read_node_list(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    proxmox: ProxmoxAPI,
+    proxmox: ProxmoxVE,
     api_path: str,
 ) -> Any:
     """
@@ -1284,66 +1252,11 @@ async def read_node_list(
     entry. Raises what `get_api` raises.
     """
     return await shared_node_list(hass, config_entry, api_path).get(
-        lambda: hass.async_add_executor_job(get_api, proxmox, api_path), fresh=True
-    )
-
-
-async def poll_node_list(  # noqa: PLR0917
-    hass: HomeAssistant,
-    config_entry: ConfigEntry,
-    proxmox: ProxmoxAPI,
-    api_path: str,
-    api_category: ProxmoxType,
-    resource_id: str,
-) -> Any:
-    """
-    Return a node's disk or pool list as `poll_api` does, read once per burst.
-
-    Every disk and every pool of the node has a coordinator of its own,
-    and each read the whole list for its one row. Proxmox asks every drive
-    for its health to build the disk list, which takes seconds on a node
-    with many of them. One coordinator reads now; what it got - or what it
-    raised - goes through `poll_api` for each of them as before, so each
-    still files its own line on the repair.
-    """
-    read: Callable[[], Any] | None = None
-    node = api_path.split("/")[1]
-    # A node the cluster reports as off is left to `poll_api`, which
-    # answers for it without asking.
-    if node not in shared_resources(hass, config_entry).nodes_off:
-        try:
-            data = await shared_node_list(hass, config_entry, api_path).get(
-                lambda: hass.async_add_executor_job(
-                    read_api, config_entry, proxmox, api_path
-                )
-            )
-        except Exception as error:  # handled in poll_api, for each caller
-            failure = error
-
-            def read() -> Any:
-                raise failure
-
-        else:
-
-            def read() -> Any:
-                return data
-
-    return await hass.async_add_executor_job(
-        partial(
-            poll_api,
-            hass,
-            config_entry,
-            proxmox,
-            api_path,
-            api_category,
-            resource_id,
-            read=read,
-        )
+        lambda: get_api(proxmox, api_path), fresh=True
     )
 
 
 class ProxmoxCoordinator(
-    CurrentApiMixin,
     DataUpdateCoordinator[
         ProxmoxBackupData
         | ProxmoxBackupInfoData
@@ -1365,9 +1278,7 @@ class ProxmoxCoordinator(
     """Proxmox VE data update coordinator."""
 
 
-class ProxmoxDiscoveryCoordinator(
-    CurrentApiMixin, DataUpdateCoordinator[dict[str, list[str]]]
-):
+class ProxmoxDiscoveryCoordinator(DataUpdateCoordinator[dict[str, list[str]]]):
     """
     Watch the cluster for nodes, guests and storages appearing or leaving.
 
@@ -1385,7 +1296,7 @@ class ProxmoxDiscoveryCoordinator(
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         add_resource: Callable[[ProxmoxType, str], Awaitable[None]],
         remove_resource: Callable[[ProxmoxType, str], Awaitable[None]],
@@ -1452,7 +1363,7 @@ class ProxmoxHAResourcesCoordinator(DataUpdateCoordinator[set[str]]):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
     ) -> None:
         """Initialize the Proxmox HA resources coordinator."""
@@ -1472,8 +1383,7 @@ class ProxmoxHAResourcesCoordinator(DataUpdateCoordinator[set[str]]):
 
     async def _async_update_data(self) -> set[str]:
         """Return the set of HA-managed resource sids (e.g. 'vm:100', 'ct:105')."""
-        resources = await self.hass.async_add_executor_job(
-            poll_api,
+        resources = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -1504,7 +1414,7 @@ class ProxmoxHAStatusCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
     ) -> None:
         """Initialize the Proxmox cluster HA status coordinator."""
@@ -1524,8 +1434,7 @@ class ProxmoxHAStatusCoordinator(ProxmoxCoordinator):
 
     async def _async_update_data(self) -> ProxmoxHAStatusData:
         """Update the cluster HA status."""
-        api_status = await self.hass.async_add_executor_job(
-            poll_api,
+        api_status = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -1556,7 +1465,7 @@ class ProxmoxClusterSummaryCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
     ) -> None:
         """Initialize the Proxmox cluster summary coordinator."""
@@ -1598,7 +1507,7 @@ class ProxmoxBackupInfoCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
     ) -> None:
         """Initialize the Proxmox backup info coordinator."""
@@ -1618,8 +1527,7 @@ class ProxmoxBackupInfoCoordinator(ProxmoxCoordinator):
 
     async def _async_update_data(self) -> ProxmoxBackupInfoData:
         """Update which guests no backup job covers."""
-        api_status = await self.hass.async_add_executor_job(
-            poll_api,
+        api_status = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -1642,7 +1550,7 @@ class ProxmoxBackupCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         node_name: str,
     ) -> None:
@@ -1665,8 +1573,7 @@ class ProxmoxBackupCoordinator(ProxmoxCoordinator):
         """Update the node's most recent backup run."""
         # Finished tasks only (`source=archive`, the default, spelled out),
         # newest first, and just the one: the log can hold thousands.
-        api_status = await self.hass.async_add_executor_job(
-            poll_api,
+        api_status = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -1681,8 +1588,7 @@ class ProxmoxBackupCoordinator(ProxmoxCoordinator):
 
         # And the one that may be running right now, which the archive
         # never lists: no end time, no verdict yet.
-        active = await self.hass.async_add_executor_job(
-            poll_api,
+        active = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -1701,7 +1607,7 @@ class ProxmoxReplicationCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         node_name: str,
     ) -> None:
@@ -1724,8 +1630,7 @@ class ProxmoxReplicationCoordinator(ProxmoxCoordinator):
         """Update the node's replication jobs."""
         # Proxmox filters this to guests the credentials may audit, so the
         # least-privilege client sees exactly the jobs it is entitled to.
-        api_status = await self.hass.async_add_executor_job(
-            poll_api,
+        api_status = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -1748,7 +1653,7 @@ class ProxmoxSubscriptionCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         node_name: str,
     ) -> None:
@@ -1771,8 +1676,7 @@ class ProxmoxSubscriptionCoordinator(ProxmoxCoordinator):
         """Update the node's subscription state."""
         # Needs no permission beyond being logged in, so it uses the same
         # least-privilege credentials as everything else.
-        api_status = await self.hass.async_add_executor_job(
-            poll_api,
+        api_status = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -1800,7 +1704,7 @@ class ProxmoxCephCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
     ) -> None:
         """Initialize the Proxmox Ceph coordinator."""
@@ -1820,8 +1724,7 @@ class ProxmoxCephCoordinator(ProxmoxCoordinator):
 
     async def _async_update_data(self) -> ProxmoxCephData:
         """Update the Ceph cluster health."""
-        api_status = await self.hass.async_add_executor_job(
-            poll_api,
+        api_status = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -1844,7 +1747,7 @@ class ProxmoxCertificateCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         node_name: str,
     ) -> None:
@@ -1867,8 +1770,7 @@ class ProxmoxCertificateCoordinator(ProxmoxCoordinator):
         """Update the node's certificate information."""
         # This endpoint needs no permission beyond being logged in, so it is
         # read with the same least-privilege credentials as everything else.
-        api_status = await self.hass.async_add_executor_job(
-            poll_api,
+        api_status = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -2009,7 +1911,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         api_category: str,
         node_name: str,
@@ -2088,8 +1990,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
         node_status = ""
         node_api = {}
         api_status = {}
-        if nodes_api := await self.hass.async_add_executor_job(
-            poll_api,
+        if nodes_api := await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -2115,8 +2016,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
 
         if node_status == "online":
             api_path = f"nodes/{self.resource_id}/status"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
+            api_status = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -2144,8 +2044,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
             api_status["disk_used"] = node_api["disk"]
 
             api_path = f"nodes/{self.resource_id}/version"
-            api_status["version"] = await self.hass.async_add_executor_job(
-                poll_api,
+            api_status["version"] = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -2153,20 +2052,24 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
                 ProxmoxType.Node,
                 self.resource_id,
             )
+            if isinstance(api_status["version"], dict) and isinstance(
+                version := api_status["version"].get("version"), str
+            ):
+                # Which privilege reads the node's pending updates hangs on it.
+                shared_resources(self.hass, self.config_entry).node_versions[
+                    str(self.resource_id)
+                ] = version
 
             if self._mac_addresses is None:
                 api_path = f"nodes/{self.resource_id}/network"
-                interfaces = await self.hass.async_add_executor_job(
-                    partial(
-                        poll_api,
-                        self.hass,
-                        self.config_entry,
-                        self.proxmox,
-                        api_path,
-                        ProxmoxType.Node,
-                        self.resource_id,
-                        issue_crete_permissions=False,
-                    )
+                interfaces = await poll_api(
+                    self.hass,
+                    self.config_entry,
+                    self.proxmox,
+                    api_path,
+                    ProxmoxType.Node,
+                    self.resource_id,
+                    issue_crete_permissions=False,
                 )
                 # Empty stays "not read yet" only when the call failed; an
                 # answered listing without a port is final.
@@ -2174,8 +2077,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
                     self._mac_addresses = parse_mac_addresses(interfaces)
 
             api_path = f"nodes/{self.resource_id}/qemu"
-            qemu_status = await self.hass.async_add_executor_job(
-                poll_api,
+            qemu_status = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -2195,8 +2097,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
             api_status["qemu"] = node_qemu
 
             api_path = f"nodes/{self.resource_id}/lxc"
-            lxc_status = await self.hass.async_add_executor_job(
-                poll_api,
+            lxc_status = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -2350,17 +2251,14 @@ async def poll_snapshots(
 ) -> dict[str, Any]:
     """Read a guest's snapshot list; a failed read leaves the figures unknown."""
     try:
-        entries = await coordinator.hass.async_add_executor_job(
-            partial(
-                poll_api,
-                coordinator.hass,
-                coordinator.config_entry,
-                coordinator.proxmox,
-                f"nodes/{node_name!s}/{kind}/{coordinator.resource_id}/snapshot",
-                kind,
-                coordinator.resource_id,
-                issue_crete_permissions=False,
-            )
+        entries = await poll_api(
+            coordinator.hass,
+            coordinator.config_entry,
+            coordinator.proxmox,
+            f"nodes/{node_name!s}/{kind}/{coordinator.resource_id}/snapshot",
+            kind,
+            coordinator.resource_id,
+            issue_crete_permissions=False,
         )
     except UpdateFailed:
         entries = None
@@ -2374,17 +2272,14 @@ async def poll_guest_mac_addresses(
 ) -> tuple[str, ...] | None:
     """Read a guest's active MAC addresses from its Proxmox config."""
     try:
-        config = await coordinator.hass.async_add_executor_job(
-            partial(
-                poll_api,
-                coordinator.hass,
-                coordinator.config_entry,
-                coordinator.proxmox,
-                f"nodes/{node_name!s}/{kind}/{coordinator.resource_id}/config?current=1",
-                kind,
-                coordinator.resource_id,
-                issue_crete_permissions=False,
-            )
+        config = await poll_api(
+            coordinator.hass,
+            coordinator.config_entry,
+            coordinator.proxmox,
+            f"nodes/{node_name!s}/{kind}/{coordinator.resource_id}/config?current=1",
+            kind,
+            coordinator.resource_id,
+            issue_crete_permissions=False,
         )
     except UpdateFailed:
         return None
@@ -2400,7 +2295,7 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         api_category: str,
         qemu_id: int,
@@ -2434,21 +2329,18 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
         repair is one per feature and lists the VMs it concerns.
         """
         try:
-            result = await self.hass.async_add_executor_job(
-                partial(
-                    poll_api,
-                    self.hass,
-                    self.config_entry,
-                    self.proxmox,
-                    api_path,
-                    ProxmoxType.QEMU,
-                    self.resource_id,
-                    issue_crete_permissions=False,
-                )
+            result = await poll_api(
+                self.hass,
+                self.config_entry,
+                self.proxmox,
+                api_path,
+                ProxmoxType.QEMU,
+                self.resource_id,
+                issue_crete_permissions=False,
             )
         except UpdateFailed as error:
             cause = error.__cause__
-            if not (isinstance(cause, ResourceException) and cause.status_code == 403):
+            if not (isinstance(cause, ProxmoxAPIError) and cause.status == 403):
                 raise
             note_guest_agent_refusal(
                 self.hass,
@@ -2483,8 +2375,7 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
 
         if node_name is not None:
             api_path = f"nodes/{node_name!s}/qemu/{self.resource_id}/status/current"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
+            api_status = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -2684,7 +2575,7 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         api_category: str,
         container_id: int,
@@ -2727,8 +2618,7 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
 
         if node_name is not None:
             api_path = f"nodes/{node_name!s}/lxc/{self.resource_id}/status/current"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
+            api_status = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -2752,17 +2642,14 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
         addresses = parse_guest_addresses(ProxmoxType.LXC, None)
         if api_status.get("status") == "running":
             try:
-                interfaces = await self.hass.async_add_executor_job(
-                    partial(
-                        poll_api,
-                        self.hass,
-                        self.config_entry,
-                        self.proxmox,
-                        f"nodes/{node_name!s}/lxc/{self.resource_id}/interfaces",
-                        ProxmoxType.LXC,
-                        self.resource_id,
-                        issue_crete_permissions=False,
-                    )
+                interfaces = await poll_api(
+                    self.hass,
+                    self.config_entry,
+                    self.proxmox,
+                    f"nodes/{node_name!s}/lxc/{self.resource_id}/interfaces",
+                    ProxmoxType.LXC,
+                    self.resource_id,
+                    issue_crete_permissions=False,
                 )
             except UpdateFailed:
                 interfaces = None
@@ -2829,7 +2716,7 @@ class ProxmoxStorageCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         api_category: str,
         storage_id: str,
@@ -2895,8 +2782,7 @@ class ProxmoxStorageCoordinator(ProxmoxCoordinator):
         storage_label = api_status.get("storage")
         if node_name is not None and storage_label:
             api_path = f"nodes/{node_name}/storage?storage={quote(str(storage_label))}"
-            node_storages = await self.hass.async_add_executor_job(
-                poll_api,
+            node_storages = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -2930,7 +2816,7 @@ class ProxmoxZFSCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         api_category: str,
         node_name: str,
@@ -2954,7 +2840,7 @@ class ProxmoxZFSCoordinator(ProxmoxCoordinator):
     async def _async_update_data(self) -> ProxmoxStorageData:
         """Update data for Proxmox Update."""
         api_path = f"nodes/{self.node_name}/disks/zfs"
-        pools = await poll_node_list(
+        pools = await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -3001,7 +2887,7 @@ class ProxmoxUpdateCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         api_category: str,
         node_name: str,
@@ -3027,8 +2913,7 @@ class ProxmoxUpdateCoordinator(ProxmoxCoordinator):
         node_status = ""
         node_api = {}
         api_status = None
-        if nodes_api := await self.hass.async_add_executor_job(
-            poll_api,
+        if nodes_api := await poll_api(
             self.hass,
             self.config_entry,
             self.proxmox,
@@ -3047,8 +2932,7 @@ class ProxmoxUpdateCoordinator(ProxmoxCoordinator):
         if node_status == "online":
             if self.node_name is not None:
                 api_path = f"nodes/{self.node_name!s}/apt/update"
-                api_status = await self.hass.async_add_executor_job(
-                    poll_api,
+                api_status = await poll_api(
                     self.hass,
                     self.config_entry,
                     self.proxmox,
@@ -3191,7 +3075,7 @@ class ProxmoxDiskCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         api_category: str,
         node_name: str,
@@ -3233,8 +3117,7 @@ class ProxmoxDiskCoordinator(ProxmoxCoordinator):
         api_path = f"nodes/{self.node_name}/disks/smart?disk={devpath}"
         try:
             async with smart_slots(self.hass, self.config_entry, self.node_name):
-                smart = await self.hass.async_add_executor_job(
-                    poll_api,
+                smart = await poll_api(
                     self.hass,
                     self.config_entry,
                     self.proxmox,
@@ -3253,7 +3136,7 @@ class ProxmoxDiskCoordinator(ProxmoxCoordinator):
         """Update data  for Proxmox Disk."""
         if self.node_name is not None:
             api_path = f"nodes/{self.node_name}/disks/list"
-            api_status = await poll_node_list(
+            api_status = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -3356,7 +3239,7 @@ class ProxmoxTaskCoordinator(ProxmoxCoordinator):
         self,
         *,
         hass: HomeAssistant,
-        proxmox: ProxmoxAPI,
+        proxmox: ProxmoxVE,
         config_entry: ConfigEntry,
         api_category: str,
         node_name: str,
@@ -3380,8 +3263,7 @@ class ProxmoxTaskCoordinator(ProxmoxCoordinator):
         """Update data for Proxmox Tasks."""
         if self.node_name is not None:
             api_path = f"nodes/{self.node_name}/tasks"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
+            api_status = await poll_api(
                 self.hass,
                 self.config_entry,
                 self.proxmox,
@@ -3465,6 +3347,8 @@ def usable_mac_connections(
     config_entry: ConfigEntry,
     macs: Iterable[str],
     identifier: str,
+    *,
+    name: str | None = None,
 ) -> set[tuple[str, str]]:
     """
     Return the addresses this device may claim as its own.
@@ -3479,6 +3363,9 @@ def usable_mac_connections(
     used to fail the whole entry at setup - reported upstream in #700 by
     someone whose two nodes share an onboard Intel controller. The node
     keeps everything else and simply goes without that connection.
+
+    `name` is what the warning calls this device. At setup it does not
+    exist yet; later it is looked up, and the identifier is the last resort.
     """
     dev_reg = dr.async_get(hass)
     ours = (DOMAIN, identifier)
@@ -3502,12 +3389,16 @@ def usable_mac_connections(
             conflict = (mac, holder.id)
             current_conflicts.add(conflict)
             if conflict not in previous_conflicts:
+                if name is None and (
+                    device := dev_reg.async_get_device(identifiers={ours})
+                ):
+                    name = device.name_by_user or device.name
                 LOGGER.warning(
                     "The address %s is reported by more than one device and already "
                     "belongs to %s; leaving it off %s",
                     mac,
-                    holder.name or holder.id,
-                    identifier,
+                    holder.name_by_user or holder.name or holder.id,
+                    name or identifier,
                 )
             continue
         free.add(connection)
@@ -3605,147 +3496,24 @@ def update_guest_device(
                 )
 
 
-# Keyword-only arguments are not an option here: every caller reaches this
-# through `hass.async_add_executor_job(poll_api, ...)`, which forwards its
-# arguments positionally and accepts no keywords.
-def _client_for(config_entry: ConfigEntry, proxmox: ProxmoxAPI) -> ProxmoxClient | None:
-    """Return the client that built `proxmox`, if setup has stored one."""
-    runtime = getattr(config_entry, "runtime_data", None)
-    if not isinstance(runtime, dict):
-        return None
-    for key in (PROXMOX_CLIENT, PROXMOX_HA_ADMIN_CLIENT):
-        client = runtime.get(key)
-        if client is not None and client.issued(proxmox):
-            return client
-    return None
-
-
-def _closed_before_answering(error: connError) -> bool:
-    """
-    Return whether the host closed the connection before it answered.
-
-    pveproxy closes a connection that has been idle for five seconds.
-    A read that goes out on it just then finds it closed under the
-    request, and requests reports `ConnectionError(ProtocolError(
-    'Connection aborted.', RemoteDisconnected(...)))` - or the same with
-    ConnectionResetError, which RemoteDisconnected is one of, when the
-    close came as a reset. A connection that was refused or timed out
-    carries a different reason, and is not taken for this.
-    """
-    reason = error.args[0] if error.args else None
-    return isinstance(reason, ProtocolError) and any(
-        isinstance(arg, ConnectionResetError) for arg in reason.args
-    )
-
-
-def _retry_on_another_node(
-    client: ProxmoxClient | None,
-    generation: int,
-    api_path: str,
-    error: Exception,
-) -> dict[str, Any] | None:
-    """
-    Move the client to another node of the cluster and repeat the request.
-
-    Everything goes through the one configured host, and its pveproxy
-    forwards to the others - so that host being down took the whole cluster
-    out of Home Assistant while three nodes were running. The client knows
-    the other nodes from `cluster/status`; if one of them answers, the read
-    is repeated there. If none does, the original failure stands.
-    """
-    if client is None or not client.failover(generation):
-        raise error
-    return get_api(client.get_api_client(), api_path)
-
-
-def _retry_after_relogin(
-    config_entry: ConfigEntry,
-    proxmox: ProxmoxAPI,
-    api_path: str,
-    error: AuthenticationError,
-) -> dict[str, Any] | None:
-    """
-    Log in once more and repeat the request before asking for credentials.
-
-    A ticket outlives a host that is off for more than two hours, and the
-    renewal proxmoxer then attempts is refused like a wrong password. Nodes
-    that are switched off overnight hit this every morning and ended up in
-    the reauthentication flow although nothing about the credentials had
-    changed. A fresh login with the stored password settles it either way:
-    it works, or it fails for a reason that really is the credentials.
-    """
-    client = _client_for(config_entry, proxmox)
-    if client is None:
-        raise ConfigEntryAuthFailed from error
-    try:
-        renewed = client.relogin()
-    except AuthenticationError as again:
-        raise ConfigEntryAuthFailed from again
-    if not renewed:
-        # Token authentication has nothing to renew; this failure is real.
-        raise ConfigEntryAuthFailed from error
-    LOGGER.debug("Logged in again after the ticket was refused for %s", api_path)
-    try:
-        return get_api(proxmox, api_path)
-    except AuthenticationError as again:
-        raise ConfigEntryAuthFailed from again
-
-
-def read_api(
-    config_entry: ConfigEntry, proxmox: ProxmoxAPI, api_path: str
-) -> dict[str, Any] | None:
-    """
-    Ask the API, with everything `poll_api` tries before it gives up.
-
-    pveproxy busy or a kept-alive connection closed under the read: asked
-    once more. A refused ticket: one login more. The host gone: the next
-    node of the cluster. Raises what the last attempt raised.
-    """
-    client = _client_for(config_entry, proxmox)
-    generation = client.generation if client is not None else 0
-    try:
-        try:
-            api_data = get_api(proxmox, api_path)
-        except ResourceException as error:
-            if error.status_code not in PVEPROXY_BUSY:
-                raise
-            # One such moment used to take an entity out for a whole
-            # polling interval; asked again, the node usually answers.
-            LOGGER.debug("Read %s came back %s, asking once more", api_path, error)
-            api_data = get_api(proxmox, api_path)
-        except connError as error:
-            if not _closed_before_answering(error):
-                raise
-            # The host is there; only the kept-alive connection was
-            # not. A new one gets the answer. Failing over finds the
-            # host answering, or has no other host, and the read fails
-            # for a whole polling interval (#723).
-            LOGGER.debug("Read %s lost its connection, asking once more", api_path)
-            api_data = get_api(proxmox, api_path)
-    except AuthenticationError as error:
-        api_data = _retry_after_relogin(config_entry, proxmox, api_path, error)
-    except (ConnectTimeout, ConnectionError, connError, RetryError) as error:
-        api_data = _retry_on_another_node(client, generation, api_path, error)
-    return api_data
-
-
-def poll_api(  # noqa: PLR0917
+async def poll_api(  # noqa: PLR0917
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    proxmox: ProxmoxAPI,
+    proxmox: ProxmoxVE,
     api_path: str,
     api_category: ProxmoxType,
     resource_id: str | int | None = None,
     *,
     issue_crete_permissions: bool | None = True,
-    read: Callable[[], Any] | None = None,
-) -> dict[str, Any] | None:
+) -> Any:
     """
-    Return data from the Proxmox Node API.
+    Return data from the Proxmox API, or None for a read the credentials may not make.
 
-    `read` stands in for `read_api` where the answer was read once for
-    several callers: it returns what that read got, or raises what it
-    raised, and each caller handles it here as if it had asked itself.
+    The API object logs in again when a ticket was refused and moves to
+    another node of the cluster when the configured host does not answer;
+    what arrives here is what is left after that. A refused login is the
+    credentials' fault and asks for new ones; a host that is not there
+    fails the update; a 403 goes on the entry's repair and yields None.
     """
 
     def node_of_path(fallback: str | int | None) -> str:
@@ -3788,10 +3556,14 @@ def poll_api(  # noqa: PLR0917
                     "['Datastore.Audit'],'any',1]"
                 )
             case ProxmoxType.Update:
-                return (
-                    f"['perm','/nodes/{node_of_path(resource_id)}',"
-                    "['Sys.Audit','Sys.Modify'],'any',1]"
+                node = node_of_path(resource_id)
+                privileges = update_privileges(
+                    shared_resources(hass, config_entry).node_versions.get(node)
                 )
+                if len(privileges) == 1:
+                    return f"['perm','/nodes/{node}',['{privileges[0]}']]"
+                listed = ",".join(f"'{privilege}'" for privilege in privileges)
+                return f"['perm','/nodes/{node}',[{listed}],'any',1]"
             case ProxmoxType.Proxmox:
                 return "['perm','/',['Sys.Audit']]"
             case ProxmoxType.Resources:
@@ -3805,29 +3577,65 @@ def poll_api(  # noqa: PLR0917
     # Everything goes to one host, which forwards what belongs to another
     # node. With that node down, pveproxy waits and then answers 595 'No
     # route to host' - once per guest, storage and node read, every poll,
-    # seconds at a time. The cluster already said the node is off, so
-    # take that answer instead of asking after it.
+    # seconds at a time. And a dropped connection there looks like a host
+    # that went away, which used to send the client around the cluster.
+    # The cluster already said the node is off; take that answer.
     if (node := node_of_path(None)) and node in shared_resources(
         hass, config_entry
     ).nodes_off:
         msg = f"Node {node} is offline"
         raise UpdateFailed(msg)
 
+    if login_refused_everywhere(proxmox):
+        # No node took the login a moment ago. Asking now would send one
+        # more failed login to the node for every coordinator that polls.
+        msg = "No node of the cluster took the login"
+        raise ConfigEntryAuthFailed(msg)
+
+    async def read() -> Any:
+        """Ask the API, and once more where pveproxy was only busy."""
+        try:
+            return await get_api(proxmox, api_path)
+        except ProxmoxAPIError as error:
+            if error.status not in PVEPROXY_BUSY:
+                raise
+            # One such moment used to take an entity out for a whole
+            # polling interval; asked again, the node usually answers.
+            LOGGER.debug("Read %s came back %s, asking once more", api_path, error)
+            return await get_api(proxmox, api_path)
+
+    async def read_here_or_elsewhere() -> Any:
+        """Read, and once more where another node took the refused login."""
+        try:
+            return await read()
+        except (ProxmoxAuthError, ProxmoxAPIError) as error:
+            if not await log_in_on_another_node(proxmox, error):
+                raise
+        return await read()
+
     try:
-        api_data = (
-            read() if read is not None else read_api(config_entry, proxmox, api_path)
-        )
-    except (
-        SSLError,
-        ConnectTimeout,
-        HTTPError,
-        ConnectionError,
-        connError,
-        RetryError,
-    ) as error:
+        if api_path.endswith(NODE_LIST_READS):
+            # Every disk and every pool of the node asks for this list.
+            # One of them reads, and what it got - or what it raised - is
+            # handled below for each of them as before.
+            api_data = await shared_node_list(hass, config_entry, api_path).get(
+                read_here_or_elsewhere
+            )
+        else:
+            api_data = await read_here_or_elsewhere()
+    except ProxmoxAuthError as error:
+        # The fresh login with the stored password was refused as well -
+        # unless the API only said it is not issuing tickets yet.
+        if auth_error_status(error) not in (None, 401):
+            raise UpdateFailed(error) from error
+        raise ConfigEntryAuthFailed from error
+    except CONNECTION_ERRORS as error:
         raise UpdateFailed(error) from error
-    except ResourceException as error:
-        if error.status_code == 403 and issue_crete_permissions:
+    except ProxmoxAPIError as error:
+        if error.status == 401:
+            # A token has no login to repeat; this refusal is final.
+            raise ConfigEntryAuthFailed from error
+        if error.status == 403 and issue_crete_permissions:
             # The update coordinator passes "Update <node>" as its resource
             # id; the cluster-wide reads pass none at all. Neither may end
             # up in the repair text as is.
@@ -3836,7 +3644,7 @@ def poll_api(  # noqa: PLR0917
                 if resource_id is not None
                 else ""
             )
-            note_resource_threadsafe(
+            note_resource(
                 hass,
                 config_entry,
                 FORBIDDEN,
@@ -3857,7 +3665,7 @@ def poll_api(  # noqa: PLR0917
             )
             return None
         raise UpdateFailed(str(error)) from error
-    note_resource_threadsafe(
+    note_resource(
         hass, config_entry, FORBIDDEN, f"{api_category}_{resource_id}", listed=False
     )
     return api_data
