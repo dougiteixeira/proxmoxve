@@ -99,8 +99,8 @@
           "menu_options": {
             "host_auth": "Host-Authentifizierungsinformationen ändern",
             "change_expose": "Nodes, VMs oder Container hinzufügen oder entfernen",
-            "advanced": "Advanced configuration: polling, physical disks, tasks, updates, backups, entity ids",
-            "cluster_ha_auth": "Optional: cluster HA administration (advanced)"
+            "advanced": "Erweiterte Konfiguration: Polling, physische Festplatten, Aufgaben, Updates, Backups, Entitäten-IDs",
+            "cluster_ha_auth": "Optional: Cluster HA Verwaltung (fortgeschritten)"
           }
         },
         "host_auth": {
@@ -116,9 +116,9 @@
         "cluster_ha_auth": {
           "description": "Optional and separate from the main credentials above. Enables the Arm HA / Disarm HA buttons and a per-VM/CT \"HA managed\" sensor. These require Sys.Console and Sys.Audit permissions on the Proxmox root path ('/') — significantly broader than anything else this integration needs, and enough to affect the whole cluster's HA fencing behavior. Only fill this in if you understand and accept that risk; leave every field empty to leave these features disabled.",
           "data": {
-            "ha_admin_username": "Username",
-            "ha_admin_token_name": "Token name",
-            "ha_admin_password": "Password or token value",
+            "ha_admin_username": "Benutzername",
+            "ha_admin_token_name": "Token-Name",
+            "ha_admin_password": "Passwort oder Tokenwert",
             "ha_admin_realm": "Realm"
           },
           "data_description": {
@@ -133,30 +133,30 @@
             "nodes": "Knoten",
             "qemu": "Virtuelle Maschinen (QEMU)",
             "storage": "Speicher",
-            "auto_discovery": "Track everything automatically"
+            "auto_discovery": "Alles automatisch verfolgen"
           },
           "data_description": {
             "auto_discovery": "Track every node, virtual machine, container and storage the credentials can see, and follow the cluster from then on: whatever is added is picked up, whatever is removed is dropped. The selection above is ignored while this is on. Templates are never tracked."
           }
         },
         "advanced": {
-          "title": "Advanced configuration",
+          "title": "Erweiterte Einstellungen",
           "description": "What is read besides the basics, how often, and how entities are named. Every field has a default a setup runs fine on.",
           "data": {
             "disks_enable": "Aktiviere physische Festplatteninformationen",
             "tasks_enable": "Überwachung fehlgeschlagener Aufgaben",
-            "updates_enable": "Monitor package updates",
-            "update_interval": "Polling interval",
+            "updates_enable": "Paketaktualisierungen überwachen",
+            "update_interval": "Abfrageintervall",
             "guest_file_path": "Guest file path to monitor (QEMU, requires guest agent)",
             "backup_storage": "Backup storage for the backup buttons",
-            "entity_id_scheme": "Entity id scheme",
+            "entity_id_scheme": "Entitäten-ID Schema",
             "entity_id_prefix": "Präfix für das erweiterte Schema"
           },
           "data_description": {
             "disks_enable": "Wenn du mit Disk-Ruhezustand arbeitest, musst du diese Integrationsoption deaktivieren, damit die Festplatten nicht unnötig reaktiviert werden.",
             "tasks_enable": "Fehlgeschlagene Aufgaben der letzten 24 Stunden auf ausgewählten Knoten verfolgen und melden.",
             "updates_enable": "Read the pending package upgrades of each node into an update entity and a count sensor. Needs either Sys.Audit or Sys.Modify on the node; read-only tokens can monitor updates. Switch this off to omit these entities.",
-            "update_interval": "How often nodes, guests, storage and backups are read. 60 seconds unless changed; Proxmox itself refreshes guest figures about every 10 seconds. Certificates, subscriptions and Ceph are read hourly, failed tasks every five minutes, whatever is set here.",
+            "update_interval": "Wie oft Knoten, Gäste, Speicher und Backups ausgelesen werden. 60 Sekunden, sofern nicht geändert; Proxmox selbst aktualisiert die Gastdaten etwa alle 10 Sekunden. Zertifikate, Abonnements und Ceph werden stündlich ausgelesen, fehlgeschlagene Aufgaben alle fünf Minuten – je nachdem, was hier eingestellt ist.",
             "guest_file_path": "Absolute path of a file inside each tracked QEMU guest to read via the guest agent and expose as a sensor. Leave empty to disable. Requires the QEMU guest agent to be running in the guest.",
             "backup_storage": "Where the \"Back up now\" and \"Back up all\" buttons write their backups (snapshot mode). The buttons exist only while a storage is picked here and the credentials hold VM.Backup. Storages that accept backups are listed; any other name can be typed in.",
             "entity_id_scheme": "Standard: Home Assistant's device then name, `qemu_win11_108_cpu_used`. Extended: prefix, kind, id, name, item - `pve_qemu_108_win11_cpu_used` - so a search or a recorder filter catches everything by the prefix and a list sorts by id. Applies to entities created from now on; ids that exist keep them.",
@@ -186,13 +186,13 @@
           "name": "Status"
         },
         "backup_running": {
-          "name": "Backup running",
+          "name": "Backup läuft",
           "state_attributes": {
             "running_since": {
-              "name": "Started"
+              "name": "Gestartet"
             },
             "running_guests": {
-              "name": "Guests"
+              "name": "Gäste"
             }
           }
         },
@@ -200,19 +200,19 @@
           "name": "Gesundheit"
         },
         "locked": {
-          "name": "Locked"
+          "name": "Gesperrt"
         },
         "guest_agent": {
-          "name": "Guest agent"
+          "name": "Gast-Agent"
         },
         "update_avail": {
           "name": "Pakete aktualisieren"
         },
         "ha_managed": {
-          "name": "HA managed"
+          "name": "HA verwaltet"
         },
         "replication_failing": {
-          "name": "Replication failing"
+          "name": "Replikation fehlgeschlagen"
         },
         "cluster_quorate": {
           "name": "Quorate"
@@ -224,21 +224,21 @@
           "name": "Storage active",
           "state": {
             "on": "Aktiv",
-            "off": "Inactive"
+            "off": "Inaktiv"
           }
         },
         "storage_enabled": {
           "name": "Storage enabled",
           "state": {
-            "on": "Enabled",
-            "off": "Disabled"
+            "on": "Aktiviert",
+            "off": "Deaktiviert"
           }
         },
         "storage_shared": {
           "name": "Storage shared",
           "state": {
-            "on": "Shared",
-            "off": "Not shared"
+            "on": "Geteilt",
+            "off": "Nicht geteilt"
           }
         },
         "backup_status": {
@@ -248,10 +248,10 @@
               "name": "Status"
             },
             "guests": {
-              "name": "Guests"
+              "name": "Gäste"
             },
             "user": {
-              "name": "User"
+              "name": "Benutzer"
             }
           }
         }
@@ -276,7 +276,7 @@
           "name": "Stoppen"
         },
         "unlock": {
-          "name": "Unlock"
+          "name": "Entsperren"
         },
         "resume": {
           "name": "Fortsetzen"
@@ -297,16 +297,16 @@
           "name": "Disarm HA"
         },
         "suspend_all": {
-          "name": "Suspend all"
+          "name": "Alle anhalten"
         },
         "snapshot": {
-          "name": "Create snapshot"
+          "name": "Snapshot erstellen"
         },
         "backup": {
-          "name": "Back up now"
+          "name": "Jetzt sichern"
         },
         "backup_all": {
-          "name": "Back up all"
+          "name": "Alles sichern"
         }
       },
       "sensor": {
@@ -314,7 +314,7 @@
           "name": "CPU-Auslastung",
           "state_attributes": {
             "cpus": {
-              "name": "Cores"
+              "name": "Kerne"
             }
           }
         },
@@ -322,34 +322,34 @@
           "name": "CPU used of host"
         },
         "pressure_cpu_some": {
-          "name": "CPU pressure"
+          "name": "CPU-Auslastungsdruck"
         },
         "pressure_cpu_full": {
-          "name": "CPU pressure stalled"
+          "name": "CPU-bedingte Wartezeit"
         },
         "pressure_io_some": {
-          "name": "IO pressure"
+          "name": "IO-Auslastungsdruck"
         },
         "pressure_io_full": {
-          "name": "IO pressure stalled"
+          "name": "IO-bedingte Wartezeit"
         },
         "pressure_memory_some": {
-          "name": "Memory pressure"
+          "name": "RAM-Auslastungsdruck"
         },
         "pressure_memory_full": {
-          "name": "Memory pressure stalled"
+          "name": "RAM-bedingte Wartezeit"
         },
         "memory_of_host": {
           "name": "Memory used on host"
         },
         "ip_address": {
-          "name": "IP address",
+          "name": "IP-Adresse",
           "state_attributes": {
             "ip_addresses": {
-              "name": "IP addresses"
+              "name": "IP-Adressen"
             },
             "interfaces": {
-              "name": "Interfaces"
+              "name": "Schnittstellen"
             }
           }
         },
@@ -357,13 +357,13 @@
           "name": "Snapshots",
           "state_attributes": {
             "snapshot_names": {
-              "name": "Snapshot names"
+              "name": "Snapshotname"
             },
             "snapshot_latest": {
-              "name": "Latest snapshot"
+              "name": "Neuester Snapshot"
             },
             "snapshot_oldest": {
-              "name": "Oldest snapshot"
+              "name": "Ältester Snapshot"
             }
           }
         },
@@ -371,16 +371,16 @@
           "name": "CPUs"
         },
         "load_1m": {
-          "name": "Load average 1 min"
+          "name": "Durchschnittliche Systemlast der letzten Minute"
         },
         "load_5m": {
-          "name": "Load average 5 min"
+          "name": "Durchschnittliche Systemlast der letzten fünf Minuten"
         },
         "load_15m": {
-          "name": "Load average 15 min"
+          "name": "Durchschnittliche Systemlast der letzten 15 Minuten"
         },
         "io_wait": {
-          "name": "IO delay"
+          "name": "IO-Verzögerung"
         },
         "version": {
           "name": "Version"
@@ -421,13 +421,13 @@
           }
         },
         "guest_file_content": {
-          "name": "Guest file content",
+          "name": "Dateiinhalt des Gastsystems",
           "state_attributes": {
             "guest_file_path": {
               "name": "Gast-Dateipfad"
             },
             "guest_file_content": {
-              "name": "Guest file content"
+              "name": "Dateiinhalt des Gastsystems"
             }
           }
         },
@@ -435,12 +435,12 @@
           "name": "Ceph Gesundheit",
           "state": {
             "ok": "OK",
-            "warning": "Warning",
-            "error": "Error"
+            "warning": "Warnung",
+            "error": "Fehler"
           },
           "state_attributes": {
             "checks": {
-              "name": "Checks"
+              "name": "Überprüfungen"
             }
           }
         },
@@ -454,18 +454,18 @@
           "name": "Ceph used percentage"
         },
         "cluster_nodes_online": {
-          "name": "Nodes online",
+          "name": "Aktive Knoten",
           "state_attributes": {
             "nodes_total": {
               "name": "Knoten"
             },
             "nodes_offline": {
-              "name": "Nodes offline"
+              "name": "Inaktive Knoten"
             }
           }
         },
         "cluster_qemu_running": {
-          "name": "Virtual machines running",
+          "name": "Laufende virtuelle Maschinen",
           "state_attributes": {
             "qemu_total": {
               "name": "Virtual machines"
@@ -473,30 +473,30 @@
           }
         },
         "cluster_lxc_running": {
-          "name": "Containers running",
+          "name": "laufende Container",
           "state_attributes": {
             "lxc_total": {
-              "name": "Containers"
+              "name": "Container"
             }
           }
         },
         "cluster_cpu_used": {
-          "name": "CPU used"
+          "name": "CPU-Auslastung"
         },
         "cluster_memory_used_perc": {
-          "name": "Memory used percentage"
+          "name": "Prozentsatz genutzter Arbeitsspeicher"
         },
         "cluster_memory_used": {
-          "name": "Memory used"
+          "name": "Genutzter Arbeitsspeicher"
         },
         "cluster_memory_total": {
-          "name": "Memory total"
+          "name": "Gesamter Arbeitsspeicher"
         },
         "certificate_expires": {
           "name": "Zertifikat läuft ab",
           "state_attributes": {
             "filename": {
-              "name": "File"
+              "name": "Datei"
             },
             "subject": {
               "name": "Subject"
@@ -507,10 +507,10 @@
           }
         },
         "guests_without_backup": {
-          "name": "Guests without backup",
+          "name": "Gäste ohne Sicherung",
           "state_attributes": {
             "guests": {
-              "name": "Guests"
+              "name": "Gäste"
             }
           }
         },
@@ -523,13 +523,13 @@
           }
         },
         "subscription_status": {
-          "name": "Subscription",
+          "name": "Abonnement",
           "state": {
             "new": "Neu",
             "notfound": "Nichts",
-            "active": "Active",
-            "invalid": "Invalid",
-            "expired": "Expired",
+            "active": "Aktiv",
+            "invalid": "Ungültig",
+            "expired": "Abgelaufen",
             "suspended": "Suspended"
           },
           "state_attributes": {
@@ -537,7 +537,7 @@
               "name": "Level"
             },
             "product": {
-              "name": "Product"
+              "name": "Produkt"
             },
             "next_due": {
               "name": "Nächste Fälligkeit"
@@ -656,8 +656,8 @@
             "stopped": "Gestoppt",
             "suspended": "Ausgesetzt",
             "running": "Läuft",
-            "shutdown": "Shutting down",
-            "io-error": "I/O error",
+            "shutdown": "Wird heruntergefahren",
+            "io-error": "I/O Fehler",
             "guest-panicked": "Guest panicked",
             "watchdog": "Watchdog",
             "inmigrate": "Incoming migration",
@@ -705,28 +705,28 @@
               "name": "Status"
             },
             "guests": {
-              "name": "Guests"
+              "name": "Gäste"
             },
             "user": {
-              "name": "User"
+              "name": "Benutzer"
             }
           }
         },
         "backup_duration": {
-          "name": "Backup duration"
+          "name": "Backup-Dauer"
         },
         "node_status": {
           "name": "Status",
           "state": {
             "online": "Online",
             "offline": "Offline",
-            "unknown": "Unknown"
+            "unknown": "Unbekannt"
           }
         }
       },
       "update": {
         "node_update": {
-          "name": "Software update"
+          "name": "Softwareaktualisierung"
         }
       }
     },
@@ -740,17 +740,17 @@
       "backup_mode": {
         "options": {
           "snapshot": "Snapshot",
-          "suspend": "Suspend",
+          "suspend": "Anhalten",
           "stop": "Stopp"
         }
       },
       "update_interval": {
         "options": {
-          "30": "30 seconds",
-          "45": "45 seconds",
-          "60": "60 seconds (default)",
-          "90": "90 seconds",
-          "120": "2 minutes"
+          "30": "30 Sekunden",
+          "45": "45 Sekunden",
+          "60": "60 Sekunden",
+          "90": "90 Sekunden",
+          "120": "2 Minuten"
         }
       },
       "entity_id_scheme": {
@@ -764,7 +764,7 @@
           "zstd": "zstd",
           "gzip": "gzip",
           "lzo": "lzo",
-          "0": "None"
+          "0": "Keine"
         }
       }
     },
