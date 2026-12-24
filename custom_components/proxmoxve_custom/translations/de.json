@@ -10,7 +10,12 @@
             "port": "Port",
             "realm": "Bereich",
             "username": "Benutzername",
-            "verify_ssl": "SSL-Zertifikat überprüfen"
+            "verify_ssl": "SSL-Zertifikat überprüfen",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           }
         },
         "expose": {
@@ -22,7 +27,7 @@
             "storage": "Speicher",
             "disks_enable": "Aktiviere physische Festplatteninformationen",
             "auto_discovery": "Alles automatisch verfolgen",
-            "entity_id_scheme": "Entity id scheme",
+            "entity_id_scheme": "Entitäten-ID Schema",
             "entity_id_prefix": "Präfix für das erweiterte Schema"
           },
           "data_description": {
@@ -51,7 +56,12 @@
             "port": "Port",
             "realm": "Realm",
             "username": "Benutzername",
-            "verify_ssl": "SSL-Zertifikat verifizieren"
+            "verify_ssl": "SSL-Zertifikat verifizieren",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           }
         }
       },
@@ -60,9 +70,10 @@
         "cant_connect": "Verbindung fehlgeschlagen",
         "general_error": "Unerwarteter Fehler",
         "invalid_port": "Ungültige Portnummer",
-        "host_is_url": "Enter only the host name or address, without https:// or a path",
-        "nodes_required": "Pick at least one node, or turn on Track everything automatically.",
-        "ssl_rejection": "SSL-Zertifikat konnte nicht verifiziert werden"
+        "host_is_url": "Geben Sie nur den Hostnamen oder die Adresse ohne https:// oder Pfad ein",
+        "nodes_required": "Wählen Sie mindestens einen Knoten aus, oder aktivieren Sie \"Alles automatisch verfolgen\".",
+        "ssl_rejection": "SSL-Zertifikat konnte nicht verifiziert werden",
+        "ca_bundle_invalid": "The CA bundle could not be read; check the path and that the file is PEM"
       },
       "abort": {
         "already_configured": "Das Gerät ist bereits konfiguriert",
@@ -109,7 +120,12 @@
             "token_name": "Token Name",
             "realm": "Bereich",
             "username": "Benutzername",
-            "verify_ssl": "SSL-Zertifikat überprüfen"
+            "verify_ssl": "SSL-Zertifikat überprüfen",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           },
           "description": "Proxmox Host-Informationen"
         },
@@ -147,6 +163,7 @@
             "tasks_enable": "Überwachung fehlgeschlagener Aufgaben",
             "updates_enable": "Paketaktualisierungen überwachen",
             "update_interval": "Abfrageintervall",
+            "sensor_rounding": "Round sensor states",
             "guest_file_path": "Guest file path to monitor (QEMU, requires guest agent)",
             "backup_storage": "Backup storage for the backup buttons",
             "entity_id_scheme": "Entitäten-ID Schema",
@@ -157,6 +174,7 @@
             "tasks_enable": "Fehlgeschlagene Aufgaben der letzten 24 Stunden auf ausgewählten Knoten verfolgen und melden.",
             "updates_enable": "Read the pending package upgrades of each node into an update entity and a count sensor. Needs either Sys.Audit or Sys.Modify on the node; read-only tokens can monitor updates. Switch this off to omit these entities.",
             "update_interval": "Wie oft Knoten, Gäste, Speicher und Backups ausgelesen werden. 60 Sekunden, sofern nicht geändert; Proxmox selbst aktualisiert die Gastdaten etwa alle 10 Sekunden. Zertifikate, Abonnements und Ceph werden stündlich ausgelesen, fehlgeschlagene Aufgaben alle fünf Minuten – je nachdem, was hier eingestellt ist.",
+            "sensor_rounding": "What Home Assistant records. As displayed: each sensor is rounded to the decimals it shows, so a figure that did not change on the dashboard writes no new row. Whole percent: usage in % as integers, the rest as displayed. Unrounded: as Proxmox reports it, with every digit, which records a row on nearly every poll.",
             "guest_file_path": "Absolute path of a file inside each tracked QEMU guest to read via the guest agent and expose as a sensor. Leave empty to disable. Requires the QEMU guest agent to be running in the guest.",
             "backup_storage": "Where the \"Back up now\" and \"Back up all\" buttons write their backups (snapshot mode). The buttons exist only while a storage is picked here and the credentials hold VM.Backup. Storages that accept backups are listed; any other name can be typed in.",
             "entity_id_scheme": "Standard: Home Assistant's device then name, `qemu_win11_108_cpu_used`. Extended: prefix, kind, id, name, item - `pve_qemu_108_win11_cpu_used` - so a search or a recorder filter catches everything by the prefix and a list sorts by id. Applies to entities created from now on; ids that exist keep them.",
@@ -169,7 +187,8 @@
         "cant_connect": "Verbindung fehlgeschlagen",
         "general_error": "Unerwarteter Fehler",
         "invalid_port": "Ungültige Portnummer",
-        "ssl_rejection": "SSL-Zertifikat konnte nicht verifiziert werden"
+        "ssl_rejection": "SSL-Zertifikat konnte nicht verifiziert werden",
+        "ca_bundle_invalid": "The CA bundle could not be read; check the path and that the file is PEM"
       },
       "abort": {
         "changes_successful": "Änderungen wurden erfolgreich gespeichert.",
@@ -445,10 +464,10 @@
           }
         },
         "ceph_used": {
-          "name": "Ceph used"
+          "name": "Ceph verwendet"
         },
         "ceph_total": {
-          "name": "Ceph total"
+          "name": "Ceph gesamt"
         },
         "ceph_used_perc": {
           "name": "Ceph used percentage"
@@ -468,7 +487,7 @@
           "name": "Laufende virtuelle Maschinen",
           "state_attributes": {
             "qemu_total": {
-              "name": "Virtual machines"
+              "name": "Virtuelle  Maschinen"
             }
           }
         },
@@ -660,11 +679,11 @@
             "io-error": "I/O Fehler",
             "guest-panicked": "Guest panicked",
             "watchdog": "Watchdog",
-            "inmigrate": "Incoming migration",
-            "postmigrate": "Migrated away",
-            "finish-migrate": "Finishing migration",
-            "restore-vm": "Restoring",
-            "save-vm": "Saving state",
+            "inmigrate": "Eingehende Migration",
+            "postmigrate": "Ausgehende Migration",
+            "finish-migrate": "Migration wird abgeschlossen",
+            "restore-vm": "Wird wiederhergestellt",
+            "save-vm": "Speichere aktuellen Zustand",
             "debug": "Debug",
             "colo": "COLO"
           }
@@ -699,7 +718,7 @@
           "name": "Letzter start"
         },
         "backup_last": {
-          "name": "Last backup",
+          "name": "Letzte Sicherung",
           "state_attributes": {
             "status": {
               "name": "Status"
@@ -733,8 +752,8 @@
     "selector": {
       "realm": {
         "options": {
-          "pam": "pam - Linux PAM standard authentication",
-          "pve": "pve - Proxmox VE authentication server"
+          "pam": "pam - Linux PAM Standard Authentifizierung",
+          "pve": "pve - Proxmox VE Authentifizierungsserver"
         }
       },
       "backup_mode": {
@@ -751,6 +770,13 @@
           "60": "60 Sekunden",
           "90": "90 Sekunden",
           "120": "2 Minuten"
+        }
+      },
+      "sensor_rounding": {
+        "options": {
+          "displayed": "As displayed (default)",
+          "whole_percent": "Whole percent",
+          "none": "Unrounded"
         }
       },
       "entity_id_scheme": {
@@ -771,22 +797,22 @@
     "services": {
       "backup": {
         "name": "Gäste sichern",
-        "description": "Starts backup runs (vzdump) for the targeted guests, nodes or cluster - or for the node and guest ids named. One run per node; returns their task ids.",
+        "description": "Startet Backup-Durchläufe (vzdump) für die ausgewählten virtuellen Maschinen, Container, Knoten oder den gesamten Cluster – oder für die ausdrücklich angegebenen Knoten- und Gast-IDs.\nPro Knoten wird ein Backup-Durchlauf gestartet. Die zugehörigen Aufgaben-IDs (Task-IDs) werden zurückgegeben.",
         "fields": {
           "node": {
             "name": "Node",
             "description": "A node to back up on, by name. Not needed when devices are targeted or guests are named: their node is looked up."
           },
           "vmid": {
-            "name": "Guests",
-            "description": "IDs of VMs and containers to back up, wherever in the cluster they live."
+            "name": "Gäste",
+            "description": "IDs von VMs und Containern zur Sicherung, wo auch immer sie im Cluster sind."
           },
           "all": {
             "name": "All",
             "description": "Back up every guest the node hosts - on the named node, or on every tracked node when none is named or targeted."
           },
           "storage": {
-            "name": "Storage",
+            "name": "Speicher",
             "description": "Where to store the backup. Defaults to the storage picked for the backup buttons in the integration options, or to the node's own default."
           },
           "mode": {
@@ -794,15 +820,15 @@
             "description": "How to freeze the guest: snapshot (no downtime), suspend, or stop."
           },
           "compress": {
-            "name": "Compression",
-            "description": "zstd, gzip, lzo, or none. Defaults to the node's setting."
+            "name": "Komprimierung",
+            "description": "zstd, gzip, lzo oder keine. Standard ist die Einstellung des Knotens."
           },
           "notes": {
-            "name": "Notes",
+            "name": "Kommentare",
             "description": "Notes template for the backup, for example {{guestname}}."
           },
           "skip_if_running": {
-            "name": "Skip if running",
+            "name": "Überspringen, wenn aktiv",
             "description": "Leave a node out while a backup is already running on it, instead of queuing behind it."
           }
         }
