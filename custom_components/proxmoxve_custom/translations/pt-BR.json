@@ -10,7 +10,12 @@
             "port": "Porta",
             "realm": "Domínio",
             "username": "Usuário",
-            "verify_ssl": "Verificar certificado SSL"
+            "verify_ssl": "Verificar certificado SSL",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           }
         },
         "expose": {
@@ -51,7 +56,12 @@
             "port": "Porta",
             "realm": "Domínio",
             "username": "Usuário",
-            "verify_ssl": "Verificar certificado SSL"
+            "verify_ssl": "Verificar certificado SSL",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           }
         }
       },
@@ -62,7 +72,8 @@
         "invalid_port": "Número da porta inválida",
         "host_is_url": "Digite somente o nome ou endereço do host, sem https:// ou um caminho",
         "nodes_required": "Escolha pelo menos um nó, ou ative o acompanhamento automaticamente.",
-        "ssl_rejection": "Não foi possível verificar o certificado SSL"
+        "ssl_rejection": "Não foi possível verificar o certificado SSL",
+        "ca_bundle_invalid": "The CA bundle could not be read; check the path and that the file is PEM"
       },
       "abort": {
         "already_configured": "O dispositivo já está configurado",
@@ -109,7 +120,12 @@
             "token_name": "Nome do token",
             "realm": "Domínio",
             "username": "Usuário",
-            "verify_ssl": "Verificar certificado SSL"
+            "verify_ssl": "Verificar certificado SSL",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           },
           "description": "Informações do host Proxmox"
         },
@@ -147,6 +163,7 @@
             "tasks_enable": "Monitorar tarefas que falharam",
             "updates_enable": "Monitorar atualizações de pacotes",
             "update_interval": "Intervalo de pesquisa",
+            "sensor_rounding": "Round sensor states",
             "guest_file_path": "Caminho do arquivo de convidado para monitorar (QEMU, requer agente convidado)",
             "backup_storage": "Local de armazenamento para os backups a partir dos botões",
             "entity_id_scheme": "Esquema do ID da entidade",
@@ -157,6 +174,7 @@
             "tasks_enable": "Rastrear e reportar tarefas que falharam nas últimas 24 horas nos nós selecionados.",
             "updates_enable": "Lê as atualizações de pacotes disponíveis de cada nó em uma entidade de atualização e um sensor de contagem. Requer Sys.Audit ou Sys.Modify no nó; tokens somente leitura podem monitorar atualizações. Desative para não criar essas entidades.",
             "update_interval": "How often nodes, guests, storage and backups are read. 60 seconds unless changed; Proxmox itself refreshes guest figures about every 10 seconds. Certificates, subscriptions and Ceph are read hourly, failed tasks every five minutes, whatever is set here.",
+            "sensor_rounding": "What Home Assistant records. As displayed: each sensor is rounded to the decimals it shows, so a figure that did not change on the dashboard writes no new row. Whole percent: usage in % as integers, the rest as displayed. Unrounded: as Proxmox reports it, with every digit, which records a row on nearly every poll.",
             "guest_file_path": "Absolute path of a file inside each tracked QEMU guest to read via the guest agent and expose as a sensor. Leave empty to disable. Requires the QEMU guest agent to be running in the guest.",
             "backup_storage": "Where the \"Back up now\" and \"Back up all\" buttons write their backups (snapshot mode). The buttons exist only while a storage is picked here and the credentials hold VM.Backup. Storages that accept backups are listed; any other name can be typed in.",
             "entity_id_scheme": "Standard: Home Assistant's device then name, `qemu_win11_108_cpu_used`. Extended: prefix, kind, id, name, item - `pve_qemu_108_win11_cpu_used` - so a search or a recorder filter catches everything by the prefix and a list sorts by id. Applies to entities created from now on; ids that exist keep them.",
@@ -169,7 +187,8 @@
         "cant_connect": "Falha ao conectar",
         "general_error": "Erro inesperado",
         "invalid_port": "Número da porta inválida",
-        "ssl_rejection": "Não foi possível verificar o certificado SSL"
+        "ssl_rejection": "Não foi possível verificar o certificado SSL",
+        "ca_bundle_invalid": "The CA bundle could not be read; check the path and that the file is PEM"
       },
       "abort": {
         "changes_successful": "Alterações salvas com sucesso.",
@@ -751,6 +770,13 @@
           "60": "60 segundos (padrão)",
           "90": "90 segundos",
           "120": "2 minutos"
+        }
+      },
+      "sensor_rounding": {
+        "options": {
+          "displayed": "As displayed (default)",
+          "whole_percent": "Whole percent",
+          "none": "Unrounded"
         }
       },
       "entity_id_scheme": {
