@@ -11,11 +11,11 @@
             "realm": "Bereich",
             "username": "Benutzername",
             "verify_ssl": "SSL-Zertifikat überprüfen",
-            "ca_bundle": "CA bundle for a private CA"
+            "ca_bundle": "CA-Paket für eine private CA"
           },
           "data_description": {
-            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
-            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
+            "verify_ssl": "Prüft das Zertifikat des Knotens mit der öffentlichen CA-Liste und dem Zertifikatsspeicher des Betriebssystems. Der eigenen CA eines Clusters wird vertraut, sobald sie in diesem Zertifikatsspeicher enthalten ist (die Zusätzliche CA-Integration speichert sie dort) oder wie unten bezeichnet.",
+            "ca_bundle": "Pfad zu einer PEM-Datei mit der die CA die Zertifikate des Clusters signiert hat, zum Beispiel unter /config. Hinzugefügt wir oben in der öffentlichen Liste und es wird nichts weggenommen. Leer lassen, wenn die Verifizierung ausgeschaltet ist oder die CA bereits im Systemspeicher ist."
           }
         },
         "expose": {
@@ -57,11 +57,11 @@
             "realm": "Realm",
             "username": "Benutzername",
             "verify_ssl": "SSL-Zertifikat verifizieren",
-            "ca_bundle": "CA bundle for a private CA"
+            "ca_bundle": "CA-Paket für eine private CA"
           },
           "data_description": {
-            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
-            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
+            "verify_ssl": "Prüft das Zertifikat des Knotens mit der öffentlichen CA-Liste und dem Zertifikatsspeicher des Betriebssystems. Der eigenen CA eines Clusters wird vertraut, sobald sie in diesem Zertifikatsspeicher enthalten ist (die Zusätzliche CA-Integration speichert sie dort) oder wie unten bezeichnet.",
+            "ca_bundle": "Pfad zu einer PEM-Datei mit der die CA die Zertifikate des Clusters signiert hat, zum Beispiel unter /config. Hinzugefügt wir oben in der öffentlichen Liste und es wird nichts weggenommen. Leer lassen, wenn die Verifizierung ausgeschaltet ist oder die CA bereits im Systemspeicher ist."
           }
         }
       },
@@ -73,7 +73,7 @@
         "host_is_url": "Geben Sie nur den Hostnamen oder die Adresse ohne https:// oder Pfad ein",
         "nodes_required": "Wählen Sie mindestens einen Knoten aus, oder aktivieren Sie \"Alles automatisch verfolgen\".",
         "ssl_rejection": "SSL-Zertifikat konnte nicht verifiziert werden",
-        "ca_bundle_invalid": "The CA bundle could not be read; check the path and that the file is PEM"
+        "ca_bundle_invalid": "Das CA-Paket konnte nicht gelesen werden. Überprüfe den Pfad und ob es sich um eine PEM-Datei handelt"
       },
       "abort": {
         "already_configured": "Das Gerät ist bereits konfiguriert",
@@ -84,11 +84,11 @@
     },
     "issues": {
       "resources_nonexistent": {
-        "description": "These resources are tracked, but the cluster at `{host}:{port}` does not list them. Remove them in the integration options - or, if they do exist, user `{user}` may lack the privilege to see them, noted after each one:\n\n{items}",
+        "description": "Diese Ressourcen werden zwar erfasst, aber der Cluster unter `{host}:{port}` listet sie nicht auf. Entfernen Sie sie in den Integrationsoptionen - oder, falls sie doch vorhanden sind, verfügt der Benutzer `{user}` möglicherweise nicht über ausreichende Berechtigung, sie einzusehen, wie jeweils angegeben:\n\n{items}",
         "title": "{count} verfolgte Ressource(n) nicht in {host} gefunden"
       },
       "resources_forbidden": {
-        "description": "User `{user}` may not read these resources. Grant the privilege noted after each one, on the path shown or one above it, and reload the integration:\n\n{items}\n\nThe permissions documentation lists the roles the integration needs.",
+        "description": "Der Benutzer `{user}` darf diese Ressourcen nicht lesen. Erteilen Sie die jeweils angegebene Berechtigung auf dem angegebenen oder einem übergeordneten Pfad und laden Sie die Integration neu:\n\n{items}\n\nDie Dokumentation für Berechtigungen listet die Rollen auf, die die Integration benötigt.",
         "title": "{count} Ressource(n) nicht lesbar durch `{user}`"
       },
       "guest_agent_fsinfo_forbidden": {
@@ -96,8 +96,8 @@
         "title": "Gast-Agent nicht lesbar"
       },
       "guest_agent_file_forbidden": {
-        "description": "User `{user}` may not read files through the QEMU guest agent of these VMs: {vms}.\n\nTheir guest file sensor cannot be created. Reading it needs, on the VMs or on a path above them:\n* `{permission}`\n\nOn Proxmox VE 8 the privilege is `VM.Monitor` instead. Grant it and reload the integration, or clear the file path in the integration options.",
-        "title": "Guest file not readable"
+        "description": "Der Benutzer `{user}` darf keine Dateien über den QEMU Gast-Agent dieser VMs lesen: {vms}.\n\nDer entsprechende Gast-Dateisensor kann nicht erstellt werden. Zum Lesen der Datei ist auf den VMs oder in einem übergeordnete Veeichnis folgendes erforderlich:\n* `{permission}`\n\nUnter Proxmox VE 8 ist die Berechtigung stattdessen `VM.Monitor`. Erteilen Sie diese Berechtigung und laden Sie die Integration neu, oder löschen Sie den Dateipfad in den Integrationsoptionen.",
+        "title": "Gastdatei nicht lesbar"
       },
       "resource_command_forbiden": {
         "description": "Benutzer `{user}` hat nicht genügend Berechtigungen, um den Befehl `{command}` auf Ressource `{resource}` auszuführen.\n\nTipp für benötigte Berechtigungen:\n* `{permission}`\n\nBitte überprüfen Sie die Dokumentation und die Benutzerberechtigungen.",
@@ -121,16 +121,16 @@
             "realm": "Bereich",
             "username": "Benutzername",
             "verify_ssl": "SSL-Zertifikat überprüfen",
-            "ca_bundle": "CA bundle for a private CA"
+            "ca_bundle": "CA-Paket für eine private CA"
           },
           "data_description": {
-            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
-            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
+            "verify_ssl": "Prüft das Zertifikat des Knotens mit der öffentlichen CA-Liste und dem Zertifikatsspeicher des Betriebssystems. Der eigenen CA eines Clusters wird vertraut, sobald sie in diesem Zertifikatsspeicher enthalten ist (die Zusätzliche CA-Integration speichert sie dort) oder wie unten bezeichnet.",
+            "ca_bundle": "Pfad zu einer PEM-Datei mit der die CA die Zertifikate des Clusters signiert hat, zum Beispiel unter /config. Hinzugefügt wird am Anfang der öffentlichen Liste und es wird nichts weggenommen. Leer lassen, wenn die Verifizierung ausgeschaltet ist oder die CA sich bereits im Systemspeicher befindet."
           },
           "description": "Proxmox Host-Informationen"
         },
         "cluster_ha_auth": {
-          "description": "Optional and separate from the main credentials above. Enables the Arm HA / Disarm HA buttons and a per-VM/CT \"HA managed\" sensor. These require Sys.Console and Sys.Audit permissions on the Proxmox root path ('/') — significantly broader than anything else this integration needs, and enough to affect the whole cluster's HA fencing behavior. Only fill this in if you understand and accept that risk; leave every field empty to leave these features disabled.",
+          "description": "Optional und unabhängig von den oben genannten Hauptzugangsdaten. Aktiviert die Schaltflächen „Arm HA“ / „Disarm HA“ sowie einen „HA-verwalteten“ Sensor pro VM/CT. Hierfür sind die Berechtigungen „Sys.Console“ und „Sys.Audit“ auf dem Proxmox-Stammverzeichnis („/“) erforderlich – diese sind deutlich umfassender als alle anderen Berechtigungen, die diese Integration benötigt, und reichen aus, um das HA-Fencing-Verhalten des gesamten Clusters zu beeinflussen. Füllen Sie dieses Feld nur aus, wenn Sie dieses Risiko verstehen und akzeptieren; lassen Sie alle Felder leer, um diese Funktionen deaktiviert zu lassen.",
           "data": {
             "ha_admin_username": "Benutzername",
             "ha_admin_token_name": "Token-Name",
@@ -139,7 +139,7 @@
           },
           "data_description": {
             "ha_admin_username": "Lassen Sie leer (zusammen mit den untenstehenden Feldern), um die HA-Tasten und den HA-verwalteten Sensor zu deaktivieren.",
-            "ha_admin_password": "Needs Sys.Console (arm/disarm) and Sys.Audit (HA resource list) on '/' — not the scoped permissions recommended for the main integration user."
+            "ha_admin_password": "Erfordert die Berechtigungen „Sys.Console“ (Aktivieren/Deaktivieren) und „Sys.Audit“ (HA-Ressourcenliste) für „/“ – nicht die für den Hauptintegrationsbenutzer empfohlenen bereichsbezogenen Berechtigungen."
           }
         },
         "change_expose": {
@@ -152,12 +152,12 @@
             "auto_discovery": "Alles automatisch verfolgen"
           },
           "data_description": {
-            "auto_discovery": "Track every node, virtual machine, container and storage the credentials can see, and follow the cluster from then on: whatever is added is picked up, whatever is removed is dropped. The selection above is ignored while this is on. Templates are never tracked."
+            "auto_discovery": "Verfolgen Sie jeden Knoten, jede virtuelle Maschine, jeden Container und jeden Speicher nach, auf den die Anmeldedaten Zugriff haben, und verfolgen Sie den Cluster von da an weiter: Was hinzugefügt wird, wird erfasst, was entfernt wird, wird ausgelassen. Die obige Auswahl wird ignoriert, solange diese Option aktiviert ist. Vorlagen werden niemals nachverfolgt."
           }
         },
         "advanced": {
           "title": "Erweiterte Einstellungen",
-          "description": "What is read besides the basics, how often, and how entities are named. Every field has a default a setup runs fine on.",
+          "description": "Was wird neben den Grundlagen noch gelesen, wie oft und wie Entitäten benannt werden? Für jedes Feld gibt es eine Standardeinstellung, mit der eine Konfiguration einwandfrei läuft.",
           "data": {
             "disks_enable": "Aktiviere physische Festplatteninformationen",
             "tasks_enable": "Überwachung fehlgeschlagener Aufgaben",
@@ -172,7 +172,7 @@
           "data_description": {
             "disks_enable": "Wenn du mit Disk-Ruhezustand arbeitest, musst du diese Integrationsoption deaktivieren, damit die Festplatten nicht unnötig reaktiviert werden.",
             "tasks_enable": "Fehlgeschlagene Aufgaben der letzten 24 Stunden auf ausgewählten Knoten verfolgen und melden.",
-            "updates_enable": "Read the pending package upgrades of each node into an update entity and a count sensor. Needs either Sys.Audit or Sys.Modify on the node; read-only tokens can monitor updates. Switch this off to omit these entities.",
+            "updates_enable": "Lese die anstehenden Paket-Upgrades jedes Knotens in eine Update-Entität und einen Zähler-Sensor ein. Erfordert entweder „Sys.Audit“ oder „Sys.Modify“ auf dem Knoten; Lesezugriffstoken können Updates überwachen. Deaktivieren Sie diese Option, um diese Entitäten auszulassen.",
             "update_interval": "Wie oft Knoten, Gäste, Speicher und Backups ausgelesen werden. 60 Sekunden, sofern nicht geändert; Proxmox selbst aktualisiert die Gastdaten etwa alle 10 Sekunden. Zertifikate, Abonnements und Ceph werden stündlich ausgelesen, fehlgeschlagene Aufgaben alle fünf Minuten – je nachdem, was hier eingestellt ist.",
             "sensor_rounding": "What Home Assistant records. As displayed: each sensor is rounded to the decimals it shows, so a figure that did not change on the dashboard writes no new row. Whole percent: usage in % as integers, the rest as displayed. Unrounded: as Proxmox reports it, with every digit, which records a row on nearly every poll.",
             "guest_file_path": "Absolute path of a file inside each tracked QEMU guest to read via the guest agent and expose as a sensor. Leave empty to disable. Requires the QEMU guest agent to be running in the guest.",
@@ -240,7 +240,7 @@
           "name": "CRM master stale"
         },
         "storage_active": {
-          "name": "Storage active",
+          "name": "Speicher ist aktiv",
           "state": {
             "on": "Aktiv",
             "off": "Inaktiv"
@@ -254,7 +254,7 @@
           }
         },
         "storage_shared": {
-          "name": "Storage shared",
+          "name": "Gemeinsamer Speicher",
           "state": {
             "on": "Geteilt",
             "off": "Nicht geteilt"
@@ -310,10 +310,10 @@
           "name": "Wake-on-LAN"
         },
         "arm_ha": {
-          "name": "Arm HA"
+          "name": "Aktiviere HA"
         },
         "disarm_ha": {
-          "name": "Disarm HA"
+          "name": "Deaktiviere HA"
         },
         "suspend_all": {
           "name": "Alle anhalten"
@@ -338,7 +338,7 @@
           }
         },
         "cpu_of_host": {
-          "name": "CPU used of host"
+          "name": "CPU für den Host"
         },
         "pressure_cpu_some": {
           "name": "CPU-Auslastungsdruck"
@@ -359,7 +359,7 @@
           "name": "RAM-bedingte Wartezeit"
         },
         "memory_of_host": {
-          "name": "Memory used on host"
+          "name": "Verwendeter Speicher des Host"
         },
         "ip_address": {
           "name": "IP-Adresse",
@@ -518,10 +518,10 @@
               "name": "Datei"
             },
             "subject": {
-              "name": "Subject"
+              "name": "Betreff"
             },
             "issuer": {
-              "name": "Issuer"
+              "name": "Aussteller"
             }
           }
         },
@@ -534,10 +534,10 @@
           }
         },
         "replication_last_sync": {
-          "name": "Replication last sync",
+          "name": "Letzte Synchronisierung der Replikation",
           "state_attributes": {
             "jobs": {
-              "name": "Jobs"
+              "name": "Aufgaben"
             }
           }
         },
@@ -549,7 +549,7 @@
             "active": "Aktiv",
             "invalid": "Ungültig",
             "expired": "Abgelaufen",
-            "suspended": "Suspended"
+            "suspended": "Unterbrochen"
           },
           "state_attributes": {
             "level": {
@@ -564,12 +564,12 @@
           }
         },
         "ha_armed_state": {
-          "name": "HA armed state",
+          "name": "Aktivierter Status HA",
           "state": {
-            "armed": "Armed",
-            "standby": "Standby",
-            "disarming": "Disarming",
-            "disarmed": "Disarmed"
+            "armed": "Aktiviert",
+            "standby": "In Bereitschaft",
+            "disarming": "deaktiviere",
+            "disarmed": "deaktiviert"
           },
           "state_attributes": {
             "resource_mode": {
@@ -587,12 +587,12 @@
           "name": "HA Ressourcen fehlerhaft",
           "state_attributes": {
             "ha_resources_error_list": {
-              "name": "Resources in error"
+              "name": "Fehlerhafte Ressourcen"
             }
           }
         },
         "ha_resources_total": {
-          "name": "HA resources"
+          "name": "HA Ressourcen"
         },
         "life_left": {
           "name": "Leben verbleibend"
@@ -645,7 +645,7 @@
           "name": "Knoten",
           "state_attributes": {
             "nodes": {
-              "name": "Nodes"
+              "name": "Knoten"
             }
           }
         },
@@ -677,7 +677,7 @@
             "running": "Läuft",
             "shutdown": "Wird heruntergefahren",
             "io-error": "I/O Fehler",
-            "guest-panicked": "Guest panicked",
+            "guest-panicked": "Gast im Panik Modus",
             "watchdog": "Watchdog",
             "inmigrate": "Eingehende Migration",
             "postmigrate": "Ausgehende Migration",
@@ -774,14 +774,14 @@
       },
       "sensor_rounding": {
         "options": {
-          "displayed": "As displayed (default)",
-          "whole_percent": "Whole percent",
-          "none": "Unrounded"
+          "displayed": "Wie angezeigt (Standard)",
+          "whole_percent": "Gesamt Prozent",
+          "none": "Ungerundet"
         }
       },
       "entity_id_scheme": {
         "options": {
-          "standard": "Standard - device then name (Home Assistant default)",
+          "standard": "Standard - Gerät dann Name (Home Assistant Standard)",
           "extended": "Extended - prefix, kind, id, name, item"
         }
       },
@@ -800,16 +800,16 @@
         "description": "Startet Backup-Durchläufe (vzdump) für die ausgewählten virtuellen Maschinen, Container, Knoten oder den gesamten Cluster – oder für die ausdrücklich angegebenen Knoten- und Gast-IDs.\nPro Knoten wird ein Backup-Durchlauf gestartet. Die zugehörigen Aufgaben-IDs (Task-IDs) werden zurückgegeben.",
         "fields": {
           "node": {
-            "name": "Node",
-            "description": "A node to back up on, by name. Not needed when devices are targeted or guests are named: their node is looked up."
+            "name": "Knoten",
+            "description": "Ein Knoten, auf dem ein Backup erstellt werden soll, angegeben durch seinen Namen. Nicht erforderlich, wenn Geräte gezielt ausgewählt oder Gäste namentlich angegeben werden: In diesem Fall wird ihr Knoten automatisch ermittelt."
           },
           "vmid": {
             "name": "Gäste",
             "description": "IDs von VMs und Containern zur Sicherung, wo auch immer sie im Cluster sind."
           },
           "all": {
-            "name": "All",
-            "description": "Back up every guest the node hosts - on the named node, or on every tracked node when none is named or targeted."
+            "name": "Alle",
+            "description": "Erstellen Sie ein Backup aller Gastsysteme, die der Knoten hostet – entweder auf dem benannten Knoten oder auf jedem überwachten Knoten, wenn kein Knoten benannt oder als Ziel festgelegt wurde."
           },
           "storage": {
             "name": "Speicher",
