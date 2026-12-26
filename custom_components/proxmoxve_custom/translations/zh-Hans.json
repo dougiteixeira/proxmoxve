@@ -10,7 +10,12 @@
             "port": "端口号",
             "realm": "认证域",
             "username": "用户名",
-            "verify_ssl": "验证 SSL 证书"
+            "verify_ssl": "验证 SSL 证书",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           }
         },
         "expose": {
@@ -51,7 +56,12 @@
             "port": "端口号",
             "realm": "认证域",
             "username": "用户名",
-            "verify_ssl": "验证 SSL 证书"
+            "verify_ssl": "验证 SSL 证书",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           }
         }
       },
@@ -62,7 +72,8 @@
         "invalid_port": "端口号无效，请输入 1-65535 之间的数字",
         "host_is_url": "只填写主机名或地址，不要带 https:// 或路径",
         "nodes_required": "请至少选择一个节点，或开启「自动跟踪全部资源」。",
-        "ssl_rejection": "SSL 证书验证失败，请确保证书有效或禁用验证"
+        "ssl_rejection": "SSL 证书验证失败，请确保证书有效或禁用验证",
+        "ca_bundle_invalid": "The CA bundle could not be read; check the path and that the file is PEM"
       },
       "abort": {
         "already_configured": "此设备已配置完成",
@@ -109,7 +120,12 @@
             "token_name": "API 令牌名称",
             "realm": "认证域",
             "username": "用户名",
-            "verify_ssl": "验证 SSL 证书"
+            "verify_ssl": "验证 SSL 证书",
+            "ca_bundle": "CA bundle for a private CA"
+          },
+          "data_description": {
+            "verify_ssl": "Checks the node's certificate against the public CA list and the operating system's certificate store. A cluster's own CA is trusted once it is in that store (the Additional CA integration puts it there) or named below.",
+            "ca_bundle": "Path to a PEM file with the CA that signed the cluster's certificates, for example under /config. Added on top of the public list; nothing is taken away. Leave empty when verification is off or the CA is already in the system store."
           },
           "description": "更新 Proxmox 主机认证信息"
         },
@@ -147,6 +163,7 @@
             "tasks_enable": "监控任务失败",
             "updates_enable": "监控软件包更新",
             "update_interval": "轮询间隔",
+            "sensor_rounding": "Round sensor states",
             "guest_file_path": "要监控的客户机文件路径（QEMU，需要客户机代理）",
             "backup_storage": "备份按钮使用的备份存储",
             "entity_id_scheme": "实体 ID 方案",
@@ -157,6 +174,7 @@
             "tasks_enable": "监测并报告过去 24 小时内选定节点的失败任务。",
             "updates_enable": "把每个节点待安装的软件包更新读入一个更新实体和一个计数传感器。需要在节点上拥有 Sys.Audit 或 Sys.Modify 权限；只读令牌也可监控更新。关闭此项即可不创建这些实体。",
             "update_interval": "读取节点、客户机、存储和备份的频率。默认 60 秒；Proxmox 自身约每 10 秒刷新一次客户机数据。证书、订阅和 Ceph 每小时读取一次，失败任务每五分钟一次，不受此处设置影响。",
+            "sensor_rounding": "What Home Assistant records. As displayed: each sensor is rounded to the decimals it shows, so a figure that did not change on the dashboard writes no new row. Whole percent: usage in % as integers, the rest as displayed. Unrounded: as Proxmox reports it, with every digit, which records a row on nearly every poll.",
             "guest_file_path": "每个被跟踪的 QEMU 客户机内某个文件的绝对路径，通过客户机代理读取并作为传感器公开。留空则禁用。需要客户机内运行 QEMU 客户机代理。",
             "backup_storage": "「立即备份」和「批量备份」按钮写入备份的位置（快照模式）。只有在此处选择了存储且凭据具备 VM.Backup 权限时，这些按钮才会存在。列表中是接受备份的存储；也可以手动输入其他名称。",
             "entity_id_scheme": "标准：Home Assistant 的设备名后接实体名，如 `qemu_win11_108_cpu_used`。扩展：前缀、类型、ID、名称、项目，如 `pve_qemu_108_win11_cpu_used`——这样用前缀搜索或用记录器过滤就能覆盖全部实体，列表也会按 ID 排序。仅对今后创建的实体生效；已存在的 ID 保持不变。",
@@ -169,7 +187,8 @@
         "cant_connect": "无法连接到 Proxmox 主机，请检查网络连接",
         "general_error": "发生未知错误，请查看日志或稍后重试",
         "invalid_port": "端口号无效，请输入 1-65535 之间的数字",
-        "ssl_rejection": "SSL 证书验证失败，请确保证书有效或禁用验证"
+        "ssl_rejection": "SSL 证书验证失败，请确保证书有效或禁用验证",
+        "ca_bundle_invalid": "The CA bundle could not be read; check the path and that the file is PEM"
       },
       "abort": {
         "changes_successful": "更改已成功保存",
@@ -751,6 +770,13 @@
           "60": "60 秒（默认）",
           "90": "90 秒",
           "120": "2 分钟"
+        }
+      },
+      "sensor_rounding": {
+        "options": {
+          "displayed": "As displayed (default)",
+          "whole_percent": "Whole percent",
+          "none": "Unrounded"
         }
       },
       "entity_id_scheme": {
