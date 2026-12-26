@@ -2355,6 +2355,63 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
         )
         return result
 
+    async def _disk_used_from_storage_content(self, node_name: str) -> int | UndefinedType:
+        """
+        Fallback disk usage for VMs without a (reachable) guest agent.
+
+        status/current cannot see into the VM, so its disk figure is 0 or
+        absent there. Ask the storage's content listing instead and add up
+        the used bytes of this VM's image volumes - the algorithm of the
+        former vmstatus.py SSH helper.
+        """
+        try:
+            config = await poll_api(
+                self.hass,
+                self.config_entry,
+                self.proxmox,
+                f"nodes/{node_name!s}/qemu/{self.resource_id}/config",
+                ProxmoxType.QEMU,
+                self.resource_id,
+                issue_crete_permissions=False,
+            )
+        except UpdateFailed:
+            return UNDEFINED
+        if not isinstance(config, dict):
+            return UNDEFINED
+
+        volumes: dict[str, int] = {}
+        storages: set[str] = set()
+        for key in ("scsi0", "ide0", "sata0", "virtio0"):
+            value = config.get(key)
+            if isinstance(value, str):
+                full = value.split(",", 1)[0]
+                if ":" in full:
+                    volumes[full] = 0
+                    storages.add(full.partition(":")[0])
+        if not volumes:
+            return UNDEFINED
+
+        matched = 0
+        used = 0
+        for storage in storages:
+            try:
+                content = await poll_api(
+                    self.hass,
+                    self.config_entry,
+                    self.proxmox,
+                    f"nodes/{node_name!s}/storage/{storage}/content",
+                    ProxmoxType.Storage,
+                    f"{node_name}/{storage}",
+                    issue_crete_permissions=False,
+                )
+            except UpdateFailed:
+                continue
+            for item in content if isinstance(content, list) else []:
+                if item.get("content") == "images" and item.get("volid") in volumes:
+                    matched += 1
+                    used += int(item.get("used") or 0)
+        return used if matched else UNDEFINED
+
     async def _async_update_data(self) -> ProxmoxVMData:
         """Update data  for Proxmox QEMU."""
         node_name = None
@@ -2558,12 +2615,9 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
             disk_used=(
                 guest_disk_used
                 if guest_disk_used is not UNDEFINED
-                # From outside, Proxmox cannot see a VM's filesystem: `disk`
-                # reports 0 whenever the guest agent does not answer, which is
-                # "I cannot tell", not "nothing is used". Reporting it as a
-                # measurement produced a confident 0% for guests without a
-                # working agent - an OPNsense VM, for instance.
-                else _positive_or_undefined(api_status.get("disk", UNDEFINED))
+                # 无 Guest Agent 的 VM 从 storage content 按 volid 求和实际占用
+                # （原 vmstatus.py 算法），查不到则 unknown，绝不假报 0%
+                else await self._disk_used_from_storage_content(node_name)
             ),
         )
 
