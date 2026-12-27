@@ -2540,6 +2540,7 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
                 api_status.get("cpu"), api_status.get("cpus"), node_cpus
             ),
             **snapshots,
+            agent_configured=agent_configured,
             agent_running=agent_running,
             **addresses,
             mac_addresses=mac_addresses,

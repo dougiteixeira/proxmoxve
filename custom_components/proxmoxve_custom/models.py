@@ -85,6 +85,9 @@ class ProxmoxVMData:
     snapshot_names: list[str] | None = None
     snapshot_latest: datetime | None = None
     snapshot_oldest: datetime | None = None
+    # Whether the QEMU guest agent is enabled in the VM's Proxmox config,
+    # regardless of whether the first poll could reach it.
+    agent_configured: bool = False
     # Whether the QEMU guest agent answers: UNDEFINED when it is not
     # configured for the VM or the credentials may not ask it.
     agent_running: bool | UndefinedType = UNDEFINED
