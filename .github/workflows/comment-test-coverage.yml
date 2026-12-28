@@ -25,7 +25,9 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const run_id = context.payload.workflow_run.id;
-            const prs = await github.rest.actions.listWorkflowRunPullRequests({ owner, repo, run_id });
+            const prs = await github.request('GET /repos/{owner}/{repo}/actions/runs/{run_id}/pull_requests', {
+              owner, repo, run_id,
+            });
             const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
               owner, repo, run_id, per_page: 100,
             });
