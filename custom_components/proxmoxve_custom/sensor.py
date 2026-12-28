@@ -1903,6 +1903,9 @@ async def async_setup_sensors_nodes(
     return sensors
 
 
+_QEMU_GUEST_AGENT_SENSORS = frozenset({"disk_used", "ip_address"})
+
+
 async def async_setup_sensors_qemu(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -1932,6 +1935,10 @@ async def async_setup_sensors_qemu(
                 or (
                     (value := description.value_fn) is not None
                     and value(coordinator.data) is not None
+                )
+                or (
+                    description.key in _QEMU_GUEST_AGENT_SENSORS
+                    and coordinator.data.agent_running is not UNDEFINED
                 )
             ):
                 sensors.append(
