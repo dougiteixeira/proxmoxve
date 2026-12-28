@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   coverage:
@@ -47,24 +46,14 @@ jobs:
         id: summary
         run: python scripts/coverage_summary.py coverage-pr.json coverage-main.json
 
-      - name: Comment coverage on pull request
-        uses: actions/github-script@v9
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v4
         with:
-          script: |
-            const fs = require('fs');
-            const marker = '<!-- test-coverage-summary -->';
-            const body = `${marker}\n${fs.readFileSync('coverage-comment.md', 'utf8')}`;
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner, repo, issue_number, per_page: 100,
-            });
-            const existing = comments.find(comment => comment.user.type === 'Bot' && comment.body.includes(marker));
-            if (existing) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
-            } else {
-              await github.rest.issues.createComment({ owner, repo, issue_number, body });
-            }
+          name: coverage-reports
+          path: |
+            coverage-pr.json
+            coverage-main.json
+          if-no-files-found: error
 
       - name: Enforce main coverage floor
         if: steps.summary.outputs.below == 'true'
