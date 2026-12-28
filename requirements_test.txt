@@ -1,6 +1,6 @@
 -r requirements.txt
 pytest>=9.2.0
-pytest-homeassistant==2026.12.2
+pytest-homeassistant==2026.12.3
 pytest-cov
 pycares
 habluetooth<10
