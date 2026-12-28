@@ -33,7 +33,7 @@
           "data_description": {
             "disks_enable": "Wenn du mit Disk-Ruhezustand arbeitest, musst du diese Integrationsoption deaktivieren, damit die Festplatten nicht unnötig reaktiviert werden.",
             "auto_discovery": "Verfolgen Sie jeden Knoten, virtuelle Maschine, Container und Speicherung der Zugangsdaten und folgen Sie dann dem Cluster: Was hinzugefügt wird, wird abgeholt, was entfernt wird, wird fallen gelassen. Die obige Auswahl wird ignoriert, während diese aktiviert ist. Vorlagen werden niemals verfolgt.",
-            "entity_id_scheme": "Standard: Home Assistant's device then name, `qemu_win11_108_cpu_used`. Extended: prefix, kind, id, name, item - `pve_qemu_108_win11_cpu_used` - so a search or a recorder filter catches everything by the prefix and a list sorts by id. Applies to entities created from now on; ids that exist keep them.",
+            "entity_id_scheme": "Standard: Der Gerätename in Home Assistant dann `qemu_win11_108_cpu_used`. Erweitert: Präfix, Typ, Id, Name, Element – `pve_qemu_108_win11_cpu_used` – sodass eine Suche oder ein Recorder-Filter alle Einträge mit diesem Präfix erfasst und eine Liste nach ID sortiert wird. Gilt für ab sofort erstellte Entitäten; bereits vorhandene ID's behalten ihre bisherigen Bezeichnungen.",
             "entity_id_prefix": "Der erste Teil jeder Entitäts-ID unter dem erweiterten Schema; `pve`, es sei denn, du wählst etwas anderes. Nicht vom Standardschema verwendet."
           }
         },
@@ -164,8 +164,8 @@
             "updates_enable": "Paketaktualisierungen überwachen",
             "update_interval": "Abfrageintervall",
             "sensor_rounding": "Round sensor states",
-            "guest_file_path": "Guest file path to monitor (QEMU, requires guest agent)",
-            "backup_storage": "Backup storage for the backup buttons",
+            "guest_file_path": "Zu überwachender Dateipfad des Gast (QEMU, erfordert Gast Agent)",
+            "backup_storage": "Backupspeicher für die Backup-Schaltflächen",
             "entity_id_scheme": "Entitäten-ID Schema",
             "entity_id_prefix": "Präfix für das erweiterte Schema"
           },
@@ -816,7 +816,7 @@
             "description": "Where to store the backup. Defaults to the storage picked for the backup buttons in the integration options, or to the node's own default."
           },
           "mode": {
-            "name": "Mode",
+            "name": "Modus",
             "description": "How to freeze the guest: snapshot (no downtime), suspend, or stop."
           },
           "compress": {
