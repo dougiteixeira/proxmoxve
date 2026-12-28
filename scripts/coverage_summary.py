@@ -1,7 +1,7 @@
 # Copyright (c) 2019-2026
 # SPDX-License-Identifier: MIT
 
-"""Create a pull request coverage comment and expose the coverage gate result."""
+"""Create a coverage summary and expose the coverage gate result."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def percentage(value: float) -> str:
 
 
 def main() -> None:
-    """Build the PR comment, job summary, and coverage gate output."""
+    """Build the job summary and coverage gate output."""
     pull_report = load_report(sys.argv[1])
     main_report = load_report(sys.argv[2])
     pull_total = pull_report["totals"]["percent_covered"]
@@ -64,7 +64,6 @@ def main() -> None:
     if not files:
         lines.append("| No Python files found in the coverage report | — | — | — |")
     body = "\n".join(lines) + "\n"
-    Path("coverage-comment.md").write_text(body, encoding="utf-8")
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with Path(summary_path).open("a", encoding="utf-8") as summary_file:

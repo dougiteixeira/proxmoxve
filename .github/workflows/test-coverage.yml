@@ -46,15 +46,6 @@ jobs:
         id: summary
         run: python scripts/coverage_summary.py coverage-pr.json coverage-main.json
 
-      - name: Upload coverage reports
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-reports
-          path: |
-            coverage-pr.json
-            coverage-main.json
-          if-no-files-found: error
-
       - name: Enforce main coverage floor
         if: steps.summary.outputs.below == 'true'
         run: |
