@@ -9,6 +9,7 @@ only fills the Proxmox access log with failed requests.
 """
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom.const import COORDINATORS
@@ -81,7 +82,6 @@ async def test_guest_agent_sensors_created_when_agent_misses_first_read(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test Disk used and IP address sensors are still created when agent is enabled."""
-    from homeassistant.helpers import entity_registry as er
 
     fake_api.routes[f"nodes/{NODE}/qemu/101/status/current"] = qemu_status(
         101, "vm-test-101", status="stopped"
@@ -103,7 +103,6 @@ async def test_guest_agent_sensors_skipped_when_agent_not_configured(
     hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
 ) -> None:
     """Test Disk used and IP address sensors are not created without guest agent."""
-    from homeassistant.helpers import entity_registry as er
 
     status = qemu_status(101, "vm-test-101")
     del status["agent"]
