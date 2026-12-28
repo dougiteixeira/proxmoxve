@@ -33,6 +33,12 @@ jobs:
             core.setOutput('pr_number', prs.data[0]?.number ?? '');
             core.setOutput('has_artifact', artifact ? 'true' : 'false');
 
+      - name: Check out trusted coverage summary script
+        if: steps.run_data.outputs.pr_number != '' && steps.run_data.outputs.has_artifact == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
       - name: Download coverage reports
         if: steps.run_data.outputs.pr_number != '' && steps.run_data.outputs.has_artifact == 'true'
         uses: actions/download-artifact@v4
@@ -41,12 +47,6 @@ jobs:
           path: coverage-reports
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Check out trusted coverage summary script
-        if: steps.run_data.outputs.pr_number != '' && steps.run_data.outputs.has_artifact == 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
 
       - name: Build coverage comment from reports
         if: steps.run_data.outputs.pr_number != '' && steps.run_data.outputs.has_artifact == 'true'
