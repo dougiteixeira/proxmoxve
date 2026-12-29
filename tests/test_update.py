@@ -387,7 +387,7 @@ def test_entity_without_node_version() -> None:
 def test_entity_without_node_data() -> None:
     """Test a not-yet-loaded node coordinator reports an unknown version."""
     entity = _entity(parse_updates(PENDING, "pve"))
-    entity._node_coordinator.data = None
+    entity._node_coordinator.data = None  # noqa: SLF001
 
     assert entity.installed_version == "unknown"
 
@@ -442,7 +442,7 @@ async def test_setup_updates_builds_entities_for_ready_nodes(hass) -> None:
     assert len(entities) == 1
     assert entities[0].unique_id == f"{entry.entry_id}_pve_node_update"
     assert entities[0].coordinator is update_coordinator
-    assert entities[0]._node_coordinator is node_coordinator
+    assert entities[0]._node_coordinator is node_coordinator  # noqa: SLF001
     get_device.assert_called_once_with(
         hass=hass, config_entry=entry, api_category=ProxmoxType.Node, node="pve"
     )

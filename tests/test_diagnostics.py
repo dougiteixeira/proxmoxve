@@ -139,7 +139,7 @@ async def test_api_diagnostics_collects_partial_data_and_errors(
         runtime_data={PROXMOX_CLIENT: client}, options={CONF_DISKS_ENABLE: True}
     )
 
-    async def get_api(_proxmox, path: str):
+    async def get_api(_proxmox: MagicMock, path: str) -> object:
         responses = {
             "cluster/resources": ProxmoxAPIError(403, "denied", "/cluster/resources"),
             "nodes": [{"node": "pve"}],
@@ -187,12 +187,14 @@ async def test_api_diagnostics_handles_failed_node_and_disabled_disks(
         runtime_data={PROXMOX_CLIENT: client}, options={CONF_DISKS_ENABLE: False}
     )
 
-    async def get_api(_proxmox, path: str):
+    async def get_api(_proxmox: MagicMock, path: str) -> object:
         if path == "cluster/resources":
             return
         if path == "nodes":
-            raise ProxmoxAuthError("denied")
-        raise AssertionError(f"unexpected API request: {path}")
+            message = "denied"
+            raise ProxmoxAuthError(message)
+        message = f"unexpected API request: {path}"
+        raise AssertionError(message)
 
     with patch(
         "custom_components.proxmoxve_custom.diagnostics.get_api", side_effect=get_api
@@ -212,7 +214,7 @@ async def test_api_diagnostics_handles_outer_endpoint_failures_and_empty_results
         runtime_data={PROXMOX_CLIENT: client}, options={CONF_DISKS_ENABLE: False}
     )
 
-    async def get_api(_proxmox, path: str):
+    async def get_api(_proxmox: MagicMock, path: str) -> object:
         responses = {
             "cluster/resources": None,
             "nodes": [{"node": "pve"}],
@@ -251,7 +253,7 @@ async def test_api_diagnostics_handles_lxc_snapshot_and_disk_list_failures(
         runtime_data={PROXMOX_CLIENT: client}, options={CONF_DISKS_ENABLE: True}
     )
 
-    async def get_api(_proxmox, path: str):
+    async def get_api(_proxmox: MagicMock, path: str) -> object:
         responses = {
             "cluster/resources": [],
             "nodes": [{"node": "pve"}],

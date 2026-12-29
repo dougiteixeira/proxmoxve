@@ -188,14 +188,19 @@ async def test_targeted_devices_expands_area_floor_and_label_targets(
     entity_registry.async_get.side_effect = lambda entity_id: (
         SimpleNamespace(device_id="device_a") if entity_id == "sensor.exists" else None
     )
-    devices_for_area = lambda _registry, area_id: {
-        "area_direct": [SimpleNamespace(id="device_a")],
-        "area_floor": [SimpleNamespace(id="device_b")],
-    }[area_id]
-    entities_for_area = lambda _registry, area_id: {
-        "area_direct": [SimpleNamespace(device_id="device_c")],
-        "area_floor": [SimpleNamespace(device_id="device_b")],
-    }[area_id]
+
+    def devices_for_area(_registry: object, area_id: str) -> list[SimpleNamespace]:
+        return {
+            "area_direct": [SimpleNamespace(id="device_a")],
+            "area_floor": [SimpleNamespace(id="device_b")],
+        }[area_id]
+
+    def entities_for_area(_registry: object, area_id: str) -> list[SimpleNamespace]:
+        return {
+            "area_direct": [SimpleNamespace(device_id="device_c")],
+            "area_floor": [SimpleNamespace(device_id="device_b")],
+        }[area_id]
+
     devices_for_label = [
         SimpleNamespace(id="device_c"),
         SimpleNamespace(id="device_d"),
@@ -259,20 +264,26 @@ async def test_target_resolution_rejects_unknown_and_unowned_devices(
     """Test unknown registry ids and devices outside loaded entries are refused."""
     registry = MagicMock()
     registry.async_get.return_value = None
-    with patch(
-        "custom_components.proxmoxve_custom.services.dr.async_get",
-        return_value=registry,
-    ), pytest.raises(ServiceValidationError, match="backup_target_unknown"):
+    with (
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_get",
+            return_value=registry,
+        ),
+        pytest.raises(ServiceValidationError, match="backup_target_unknown"),
+    ):
         resolve_device(hass, "missing")
 
     device = SimpleNamespace(
         identifiers={(DOMAIN, "gone_NODE_pve")}, name="Old node", name_by_user=None
     )
     registry.async_get.return_value = device
-    with patch(
-        "custom_components.proxmoxve_custom.services.dr.async_get",
-        return_value=registry,
-    ), pytest.raises(ServiceValidationError, match="backup_target_not_supported"):
+    with (
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_get",
+            return_value=registry,
+        ),
+        pytest.raises(ServiceValidationError, match="backup_target_not_supported"),
+    ):
         resolve_device(hass, "old")
 
 
@@ -303,10 +314,13 @@ async def test_target_resolution_ignores_foreign_identifiers_and_unknown_guests(
             resolve_device(hass, "stale")
 
         device.identifiers = {(DOMAIN, f"{entry.entry_id}_QEMU_999")}
-        with patch(
-            "custom_components.proxmoxve_custom.services.entry_hosting_guest",
-            return_value=None,
-        ), pytest.raises(ServiceValidationError, match="backup_unknown_guest"):
+        with (
+            patch(
+                "custom_components.proxmoxve_custom.services.entry_hosting_guest",
+                return_value=None,
+            ),
+            pytest.raises(ServiceValidationError, match="backup_unknown_guest"),
+        ):
             resolve_device(hass, "unknown_guest")
 
         device.identifiers = {(DOMAIN, f"{entry.entry_id}_STORAGE_local")}
