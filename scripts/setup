@@ -5,3 +5,8 @@ set -e
 cd "$(dirname "$0")/.."
 
 python3 -m pip install --requirement requirements_test.txt
+
+# Install the git hooks from .pre-commit-config.yaml (ruff + pytest before each commit).
+if [ -d .git ]; then
+    pre-commit install
+fi
