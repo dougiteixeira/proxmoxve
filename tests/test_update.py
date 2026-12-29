@@ -3,11 +3,18 @@
 """Tests for the per-node update entity."""
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.helpers.typing import UNDEFINED
+from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.proxmoxve_custom.const import (
+    CONF_NODES,
+    COORDINATORS,
+    RESOURCE_CALLBACKS,
+    ProxmoxType,
+)
 from custom_components.proxmoxve_custom.coordinator import (
     is_proxmox_package,
     parse_updates,
@@ -15,6 +22,8 @@ from custom_components.proxmoxve_custom.coordinator import (
 from custom_components.proxmoxve_custom.update import (
     PROXMOX_UPDATE_NODE,
     ProxmoxUpdateEntity,
+    async_setup_entry,
+    async_setup_updates,
     latest_version,
     update_version,
 )
@@ -373,6 +382,93 @@ def test_entity_without_node_version() -> None:
 
     assert entity.installed_version == "unknown"
     assert entity.latest_version == "9.0.10-p3-d1"
+
+
+def test_entity_without_node_data() -> None:
+    """Test a not-yet-loaded node coordinator reports an unknown version."""
+    entity = _entity(parse_updates(PENDING, "pve"))
+    entity._node_coordinator.data = None  # noqa: SLF001
+
+    assert entity.installed_version == "unknown"
+
+
+async def test_setup_updates_skips_nodes_without_ready_coordinators(hass) -> None:
+    """Test setup skips missing coordinators and unreadable update data."""
+    entry = MockConfigEntry(
+        domain="proxmoxve_custom",
+        data={CONF_NODES: ["pve", "offline", "undefined", "no_node", "loading"]},
+    )
+    missing_update_node = MagicMock()
+    missing_update_node.data = None
+    undefined_update = MagicMock()
+    undefined_update.data = SimpleNamespace(total=UNDEFINED, packages=[])
+    entry.runtime_data = {
+        COORDINATORS: {
+            f"{ProxmoxType.Node}_pve": MagicMock(),
+            f"{ProxmoxType.Update}_offline": MagicMock(),
+            f"{ProxmoxType.Update}_undefined": undefined_update,
+            f"{ProxmoxType.Node}_undefined": MagicMock(),
+            f"{ProxmoxType.Update}_no_node": MagicMock(
+                data=parse_updates([], "no_node")
+            ),
+            f"{ProxmoxType.Update}_loading": missing_update_node,
+            f"{ProxmoxType.Node}_loading": MagicMock(),
+        }
+    }
+
+    assert await async_setup_updates(hass, entry) == []
+
+
+async def test_setup_updates_builds_entities_for_ready_nodes(hass) -> None:
+    """Test setup passes the matching coordinators and stable identity."""
+    entry = MockConfigEntry(
+        domain="proxmoxve_custom", data={CONF_NODES: ["pve", "pve2"]}
+    )
+    update_coordinator = MagicMock(data=parse_updates(PENDING, "pve"))
+    node_coordinator = MagicMock()
+    entry.runtime_data = {
+        COORDINATORS: {
+            f"{ProxmoxType.Update}_pve": update_coordinator,
+            f"{ProxmoxType.Node}_pve": node_coordinator,
+        }
+    }
+    device = {"configuration_url": "https://pve.example.invalid:8006/"}
+
+    with patch(
+        "custom_components.proxmoxve_custom.update.device_info", return_value=device
+    ) as get_device:
+        entities = await async_setup_updates(hass, entry)
+
+    assert len(entities) == 1
+    assert entities[0].unique_id == f"{entry.entry_id}_pve_node_update"
+    assert entities[0].coordinator is update_coordinator
+    assert entities[0]._node_coordinator is node_coordinator  # noqa: SLF001
+    get_device.assert_called_once_with(
+        hass=hass, config_entry=entry, api_category=ProxmoxType.Node, node="pve"
+    )
+
+
+async def test_setup_entry_registers_node_discovery_callback(hass) -> None:
+    """Test runtime node discovery adds only node update entities."""
+    entry = MockConfigEntry(domain="proxmoxve_custom", data={CONF_NODES: ["pve"]})
+    entry.runtime_data = {RESOURCE_CALLBACKS: []}
+    add_entities = MagicMock()
+    created = [MagicMock()]
+
+    with patch(
+        "custom_components.proxmoxve_custom.update.async_setup_updates",
+        new=AsyncMock(return_value=created),
+    ) as setup_updates:
+        await async_setup_entry(hass, entry, add_entities)
+        callback = entry.runtime_data[RESOURCE_CALLBACKS][0]
+        await callback(ProxmoxType.QEMU, "101")
+        add_entities.assert_called_once_with(created)
+        setup_updates.assert_awaited_once_with(hass, entry)
+
+        await callback(ProxmoxType.Node, "pve2")
+
+    assert add_entities.call_count == 2
+    setup_updates.assert_awaited_with(hass, entry, ["pve2"])
 
 
 def test_a_pending_set_without_pve_manager_still_counts_as_an_update() -> None:

@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: MIT
 """Tests for starting a backup from Home Assistant, and seeing it run."""
 
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from aioproxmox.exceptions import ProxmoxAuthError
+from aioproxmox.exceptions import ProxmoxAuthError, ProxmoxConnectionError
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -11,7 +14,13 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom import DOMAIN
-from custom_components.proxmoxve_custom.const import CONF_BACKUP_STORAGE
+from custom_components.proxmoxve_custom.const import (
+    CONF_BACKUP_STORAGE,
+    CONF_NODES,
+    COORDINATORS,
+    PROXMOX_CLIENT,
+    TRACKED,
+)
 from custom_components.proxmoxve_custom.coordinator import (
     parse_backup,
     parse_running_backup,
@@ -19,7 +28,15 @@ from custom_components.proxmoxve_custom.coordinator import (
 from custom_components.proxmoxve_custom.services import (
     SERVICE_BACKUP,
     BackupPlan,
+    _async_start,
     async_register_services,
+    backup_running_on,
+    entry_hosting_guest,
+    entry_tracking_node,
+    loaded_entries,
+    plan_backups,
+    resolve_device,
+    targeted_devices,
     vzdump_parameters,
 )
 
@@ -146,6 +163,239 @@ async def test_existing_legacy_service_is_not_overwritten(hass: HomeAssistant) -
 
     await hass.services.async_call("proxmoxve", SERVICE_BACKUP, blocking=True)
     assert len(calls) == 1
+
+
+async def test_register_services_does_not_replace_its_own_service(
+    hass: HomeAssistant,
+) -> None:
+    """Test repeated setup leaves the already registered service handler intact."""
+    async_register_services(hass)
+    handler = hass.services.async_services()[DOMAIN][SERVICE_BACKUP]
+
+    async_register_services(hass)
+
+    assert hass.services.async_services()[DOMAIN][SERVICE_BACKUP] is handler
+
+
+async def test_targeted_devices_expands_area_floor_and_label_targets(
+    hass: HomeAssistant,
+) -> None:
+    """Test target expansion deduplicates devices from each target kind."""
+    device_registry = MagicMock()
+    entity_registry = MagicMock()
+    area_registry = MagicMock()
+    device_registry.async_get.return_value = None
+    entity_registry.async_get.side_effect = lambda entity_id: (
+        SimpleNamespace(device_id="device_a") if entity_id == "sensor.exists" else None
+    )
+
+    def devices_for_area(_registry: object, area_id: str) -> list[SimpleNamespace]:
+        return {
+            "area_direct": [SimpleNamespace(id="device_a")],
+            "area_floor": [SimpleNamespace(id="device_b")],
+        }[area_id]
+
+    def entities_for_area(_registry: object, area_id: str) -> list[SimpleNamespace]:
+        return {
+            "area_direct": [SimpleNamespace(device_id="device_c")],
+            "area_floor": [SimpleNamespace(device_id="device_b")],
+        }[area_id]
+
+    devices_for_label = [
+        SimpleNamespace(id="device_c"),
+        SimpleNamespace(id="device_d"),
+    ]
+    entities_for_label = [
+        SimpleNamespace(device_id="device_d"),
+        SimpleNamespace(device_id=None),
+    ]
+    area_registry.async_list_areas.return_value = [
+        SimpleNamespace(id="area_floor", floor_id="floor_1"),
+        SimpleNamespace(id="other_area", floor_id="floor_2"),
+    ]
+
+    with (
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_get",
+            return_value=device_registry,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.er.async_get",
+            return_value=entity_registry,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.ar.async_get",
+            return_value=area_registry,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_entries_for_area",
+            side_effect=devices_for_area,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.er.async_entries_for_area",
+            side_effect=entities_for_area,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_entries_for_label",
+            return_value=devices_for_label,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.er.async_entries_for_label",
+            return_value=entities_for_label,
+        ),
+    ):
+        found = targeted_devices(
+            hass,
+            {
+                "area_id": ["area_direct"],
+                "floor_id": "floor_1",
+                "device_id": ["device_a", "device_a"],
+                "entity_id": ["sensor.exists", "sensor.missing"],
+                "label_id": ["label_1"],
+            },
+        )
+
+    assert found == ["device_a", "device_c", "device_b", "device_d"]
+
+
+async def test_target_resolution_rejects_unknown_and_unowned_devices(
+    hass: HomeAssistant,
+) -> None:
+    """Test unknown registry ids and devices outside loaded entries are refused."""
+    registry = MagicMock()
+    registry.async_get.return_value = None
+    with (
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_get",
+            return_value=registry,
+        ),
+        pytest.raises(ServiceValidationError, match="backup_target_unknown"),
+    ):
+        resolve_device(hass, "missing")
+
+    device = SimpleNamespace(
+        identifiers={(DOMAIN, "gone_NODE_pve")}, name="Old node", name_by_user=None
+    )
+    registry.async_get.return_value = device
+    with (
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_get",
+            return_value=registry,
+        ),
+        pytest.raises(ServiceValidationError, match="backup_target_not_supported"),
+    ):
+        resolve_device(hass, "old")
+
+
+async def test_target_resolution_ignores_foreign_identifiers_and_unknown_guests(
+    hass: HomeAssistant,
+) -> None:
+    """Test foreign and stale identifiers are ignored, and stale guests rejected."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.runtime_data = {TRACKED: {CONF_NODES: [NODE]}, COORDINATORS: {}}
+    registry = MagicMock()
+    device = SimpleNamespace(
+        identifiers={("another_domain", "x_NODE_pve"), (DOMAIN, "gone_NODE_pve")},
+        name="Old device",
+        name_by_user=None,
+    )
+    registry.async_get.return_value = device
+    with (
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_get",
+            return_value=registry,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.loaded_entries",
+            return_value=[entry],
+        ),
+    ):
+        with pytest.raises(ServiceValidationError, match="backup_target_not_supported"):
+            resolve_device(hass, "stale")
+
+        device.identifiers = {(DOMAIN, f"{entry.entry_id}_QEMU_999")}
+        with (
+            patch(
+                "custom_components.proxmoxve_custom.services.entry_hosting_guest",
+                return_value=None,
+            ),
+            pytest.raises(ServiceValidationError, match="backup_unknown_guest"),
+        ):
+            resolve_device(hass, "unknown_guest")
+
+        device.identifiers = {(DOMAIN, f"{entry.entry_id}_STORAGE_local")}
+        with pytest.raises(ServiceValidationError, match="backup_target_not_supported"):
+            resolve_device(hass, "unsupported")
+
+        device.identifiers = set()
+        with pytest.raises(ServiceValidationError, match="backup_target_not_supported"):
+            resolve_device(hass, "no_identifiers")
+
+
+async def test_loaded_entry_lookups_ignore_unloaded_entries(
+    hass: HomeAssistant, current_entry: MockConfigEntry, fake_api: FakeProxmox
+) -> None:
+    """Test helper lookups find the loaded node and guest owners."""
+    await _setup(hass, current_entry)
+
+    assert current_entry in loaded_entries(hass)
+    assert entry_tracking_node(hass, NODE) is current_entry
+    assert entry_tracking_node(hass, "elsewhere") is None
+    hosting = entry_hosting_guest(hass, 101)
+    assert hosting is not None
+    assert hosting == (current_entry, NODE)
+    assert entry_hosting_guest(hass, 999) is None
+
+
+async def test_all_without_device_targets_expands_every_tracked_node(
+    hass: HomeAssistant, current_entry: MockConfigEntry, fake_api: FakeProxmox
+) -> None:
+    """Test all by itself creates one all-guest plan per loaded node."""
+    await _setup(hass, current_entry)
+
+    (plan,) = plan_backups(hass, {"all": True}, [])
+
+    assert plan.entry is current_entry
+    assert plan.node == NODE
+    assert plan.everything
+
+
+async def test_running_state_and_start_without_backup_coordinator(
+    hass: HomeAssistant,
+) -> None:
+    """Test absent coordinator means not running and does not block a start."""
+    client = MagicMock()
+    runtime_data = {PROXMOX_CLIENT: client, COORDINATORS: {}}
+    entry = SimpleNamespace(runtime_data=runtime_data, options={})
+    plan = BackupPlan(entry=entry, node=NODE, vmids={101})
+    assert not backup_running_on(plan)
+
+    post = AsyncMock(return_value="UPID:sample")
+    with patch("custom_components.proxmoxve_custom.services.post_api", post):
+        result = await _async_start(hass, plan, {"vmid": "101"})
+
+    assert result == {"node": NODE, "upid": "UPID:sample", "vmid": "101"}
+    post.assert_awaited_once_with(
+        client.get_api_client.return_value, f"nodes/{NODE}/vzdump", vmid="101"
+    )
+
+
+async def test_unreachable_node_is_reported_as_a_home_assistant_error(
+    hass: HomeAssistant,
+) -> None:
+    """Test connection failures are translated to the unreachable service error."""
+    client = MagicMock()
+    entry = SimpleNamespace(
+        runtime_data={PROXMOX_CLIENT: client, COORDINATORS: {}}, options={}
+    )
+    plan = BackupPlan(entry=entry, node=NODE, vmids={101})
+    post = AsyncMock(side_effect=ProxmoxConnectionError("node offline"))
+
+    with (
+        patch("custom_components.proxmoxve_custom.services.post_api", post),
+        pytest.raises(HomeAssistantError, match="backup_unreachable"),
+    ):
+        await _async_start(hass, plan, {"vmid": "101"})
 
 
 async def test_the_service_starts_a_backup_and_returns_the_task(

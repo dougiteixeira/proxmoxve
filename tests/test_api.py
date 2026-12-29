@@ -18,9 +18,12 @@ from custom_components.proxmoxve_custom.api import (
     SNAPSHOT_NAME_MAX_LENGTH,
     ProxmoxClient,
     auth_error_status,
+    get_api,
     is_auth_error,
     permission_check_from,
+    post_api,
     post_api_command,
+    put_api,
     snapshot_name,
     token_name_only,
 )
@@ -161,10 +164,95 @@ async def test_post_api_command_node_power(
         command=command,
         node="pve",
     )
-
     proxmox.request.assert_awaited_once_with(
         "POST", expected_path, json_data=expected_body
     )
+
+
+async def test_post_api_command_rejects_an_unknown_command(hass: HomeAssistant) -> None:
+    """Test command strings outside the integration enum fail before a request."""
+    with pytest.raises(ValueError, match="Invalid Command"):
+        await post_api_command(
+            SimpleNamespace(hass=hass, config_entry=mock_config_entry),
+            proxmox_client=_client_with(_api()),
+            api_category=ProxmoxType.Node,
+            command="not-a-command",
+            node="pve",
+        )
+
+
+async def test_post_api_command_arms_cluster_ha(hass: HomeAssistant) -> None:
+    """Test arming HA uses the cluster endpoint without a request body."""
+    proxmox = _api()
+    entity = SimpleNamespace(hass=hass, config_entry=mock_config_entry)
+
+    result = await post_api_command(
+        entity,
+        proxmox_client=_client_with(proxmox),
+        api_category=ProxmoxType.Proxmox,
+        command=ProxmoxCommand.ARM_HA,
+        node="pve",
+    )
+
+    assert result == UPID
+    proxmox.request.assert_awaited_once_with(
+        "POST", "cluster/ha/status/arm-ha", json_data=None
+    )
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        (ProxmoxCommand.BACKUP, {"vmid": 100}),
+        (ProxmoxCommand.BACKUP_ALL, {"all": 1}),
+    ],
+)
+async def test_post_api_command_backup(
+    hass: HomeAssistant, command: ProxmoxCommand, expected: dict
+) -> None:
+    """Test backup button commands send the expected vzdump target and storage."""
+    proxmox = _api()
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=USER_INPUT_OK, options={"backup_storage": "nas"}
+    )
+    entity = SimpleNamespace(hass=hass, config_entry=entry)
+
+    await post_api_command(
+        entity,
+        proxmox_client=_client_with(proxmox),
+        api_category=ProxmoxType.Node,
+        command=command,
+        node="pve",
+        vm_id=100,
+    )
+
+    proxmox.request.assert_awaited_once_with(
+        "POST",
+        "nodes/pve/vzdump",
+        json_data={"mode": "snapshot", "storage": "nas", **expected},
+    )
+
+
+async def test_http_api_helpers_forward_methods_and_optional_json() -> None:
+    """Test GET, POST and PUT wrappers preserve paths, bodies and responses."""
+    proxmox = _api("ok")
+
+    assert await get_api(proxmox, "version") == "ok"
+    assert await post_api(proxmox, "nodes/pve/start") == "ok"
+    assert await post_api(proxmox, "nodes/pve/backup", vmid=100) == "ok"
+    assert await put_api(proxmox, "nodes/pve/config", delete="lock") == "ok"
+    assert [call.args for call in proxmox.request.await_args_list] == [
+        ("GET", "version"),
+        ("POST", "nodes/pve/start"),
+        ("POST", "nodes/pve/backup"),
+        ("PUT", "nodes/pve/config"),
+    ]
+    assert [call.kwargs for call in proxmox.request.await_args_list] == [
+        {},
+        {"json_data": None},
+        {"json_data": {"vmid": 100}},
+        {"json_data": {"delete": "lock"}},
+    ]
 
 
 async def test_post_api_command_hibernate_and_disarm(hass: HomeAssistant) -> None:
