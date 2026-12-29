@@ -434,7 +434,9 @@ async def test_setup_updates_builds_entities_for_ready_nodes(hass) -> None:
     }
     device = {"configuration_url": "https://pve.example.invalid:8006/"}
 
-    with patch("custom_components.proxmoxve_custom.update.device_info", return_value=device) as get_device:
+    with patch(
+        "custom_components.proxmoxve_custom.update.device_info", return_value=device
+    ) as get_device:
         entities = await async_setup_updates(hass, entry)
 
     assert len(entities) == 1

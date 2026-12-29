@@ -254,6 +254,7 @@ async def test_http_api_helpers_forward_methods_and_optional_json() -> None:
         {"json_data": {"delete": "lock"}},
     ]
 
+
 async def test_post_api_command_hibernate_and_disarm(hass: HomeAssistant) -> None:
     """Test the commands that need a parameter next to their path."""
     proxmox = _api()

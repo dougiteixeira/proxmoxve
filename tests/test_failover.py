@@ -72,7 +72,9 @@ async def test_learned_hosts_come_after_the_configured_one(
     assert client.host == CONFIGURED
 
 
-async def test_client_host_properties_fall_back_before_build(hass: HomeAssistant) -> None:
+async def test_client_host_properties_fall_back_before_build(
+    hass: HomeAssistant,
+) -> None:
     """Test host and membership properties work before API construction."""
     client = ProxmoxClient(
         hass,

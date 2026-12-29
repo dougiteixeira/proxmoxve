@@ -211,13 +211,34 @@ async def test_targeted_devices_expands_area_floor_and_label_targets(
     ]
 
     with (
-        patch("custom_components.proxmoxve_custom.services.dr.async_get", return_value=device_registry),
-        patch("custom_components.proxmoxve_custom.services.er.async_get", return_value=entity_registry),
-        patch("custom_components.proxmoxve_custom.services.ar.async_get", return_value=area_registry),
-        patch("custom_components.proxmoxve_custom.services.dr.async_entries_for_area", side_effect=devices_for_area),
-        patch("custom_components.proxmoxve_custom.services.er.async_entries_for_area", side_effect=entities_for_area),
-        patch("custom_components.proxmoxve_custom.services.dr.async_entries_for_label", return_value=devices_for_label),
-        patch("custom_components.proxmoxve_custom.services.er.async_entries_for_label", return_value=entities_for_label),
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_get",
+            return_value=device_registry,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.er.async_get",
+            return_value=entity_registry,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.ar.async_get",
+            return_value=area_registry,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_entries_for_area",
+            side_effect=devices_for_area,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.er.async_entries_for_area",
+            side_effect=entities_for_area,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_entries_for_label",
+            return_value=devices_for_label,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.er.async_entries_for_label",
+            return_value=entities_for_label,
+        ),
     ):
         found = targeted_devices(
             hass,
@@ -272,8 +293,14 @@ async def test_target_resolution_ignores_foreign_identifiers_and_unknown_guests(
     )
     registry.async_get.return_value = device
     with (
-        patch("custom_components.proxmoxve_custom.services.dr.async_get", return_value=registry),
-        patch("custom_components.proxmoxve_custom.services.loaded_entries", return_value=[entry]),
+        patch(
+            "custom_components.proxmoxve_custom.services.dr.async_get",
+            return_value=registry,
+        ),
+        patch(
+            "custom_components.proxmoxve_custom.services.loaded_entries",
+            return_value=[entry],
+        ),
     ):
         with pytest.raises(ServiceValidationError, match="backup_target_not_supported"):
             resolve_device(hass, "stale")
@@ -338,7 +365,9 @@ async def test_running_state_and_start_without_backup_coordinator(
         result = await _async_start(hass, plan, {"vmid": "101"})
 
     assert result == {"node": NODE, "upid": "UPID:sample", "vmid": "101"}
-    post.assert_awaited_once_with(client.get_api_client.return_value, f"nodes/{NODE}/vzdump", vmid="101")
+    post.assert_awaited_once_with(
+        client.get_api_client.return_value, f"nodes/{NODE}/vzdump", vmid="101"
+    )
 
 
 async def test_unreachable_node_is_reported_as_a_home_assistant_error(

@@ -103,13 +103,9 @@ async def test_a_refused_read_does_not_end_the_download(
 
 def test_error_info_redacts_forbidden_api_error() -> None:
     """Test 403 diagnostics hide the API message, which may contain a URL."""
-    error = ProxmoxAPIError(
-        403, "GET https://secret.invalid/nodes failed", "/nodes"
-    )
+    error = ProxmoxAPIError(403, "GET https://secret.invalid/nodes failed", "/nodes")
 
-    assert _error_info(error) == {
-        "error": "403 Forbidden: Permission check failed"
-    }
+    assert _error_info(error) == {"error": "403 Forbidden: Permission check failed"}
 
 
 def test_error_info_keeps_non_forbidden_api_error_text() -> None:
@@ -128,9 +124,9 @@ class _Snapshot:
 
 def test_coordinator_snapshot_handles_nested_values_and_undefined() -> None:
     """Test dataclasses, dictionaries, sets and sequences become JSON-ready."""
-    assert _coordinator_snapshot(
-        _Snapshot({"items": (UNDEFINED, {"b", "a"})})
-    ) == {"values": {"items": ["undefined", ["a", "b"]]}}
+    assert _coordinator_snapshot(_Snapshot({"items": (UNDEFINED, {"b", "a"})})) == {
+        "values": {"items": ["undefined", ["a", "b"]]}
+    }
     assert _coordinator_snapshot(_Snapshot) is _Snapshot
 
 
@@ -173,9 +169,7 @@ async def test_api_diagnostics_collects_partial_data_and_errors(
         result = await async_get_api_data_diagnostics(hass, entry)
 
     node = result["nodes"]["pve"]
-    assert result["resources"] == {
-        "error": "403 Forbidden: Permission check failed"
-    }
+    assert result["resources"] == {"error": "403 Forbidden: Permission check failed"}
     assert node["qemu"][101]["backups"] == {"error": "ProxmoxConnectionError"}
     assert node["lxc"][100]["backups"] == [{"name": "backup"}]
     assert node["storage"] == {"error": "ProxmoxAuthError"}
