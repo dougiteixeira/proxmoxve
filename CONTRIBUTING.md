@@ -46,6 +46,23 @@ People *love* thorough bug reports. I'm not even kidding.
 
 Use [ruff](https://github.com/astral-sh/ruff) to make sure the code follows the style (`scripts/lint` runs `ruff format` and `ruff check --fix` for you).
 
+## Pre-commit hooks
+
+The repository ships a [pre-commit](https://pre-commit.com) configuration
+([`.pre-commit-config.yaml`](./.pre-commit-config.yaml)) that runs `ruff format`,
+`ruff check --fix` and `pytest` before every commit, using the same tool versions
+as CI. `scripts/setup` (run automatically by the dev container) installs the hooks;
+to do it by hand:
+
+```bash
+pip install -r requirements_test.txt
+pre-commit install
+```
+
+The test hook only runs when Python or requirements files are part of the commit.
+To run every hook against the whole tree, use `pre-commit run --all-files`; to
+skip a single hook once, e.g. the tests, use `SKIP=pytest git commit ...`.
+
 ## Home Assistant versions
 
 Two versions are declared, and they differ on purpose:

@@ -1,0 +1,27 @@
+# Run `pre-commit install` once (scripts/setup does it) to enable these hooks.
+# Hooks use the ruff/pytest installed from requirements_test.txt so the versions
+# always match CI (.github/workflows/lint.yml and python-app.yml).
+default_install_hook_types:
+  - pre-commit
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format
+        language: system
+        types_or: [python, pyi]
+
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --fix
+        language: system
+        types_or: [python, pyi]
+
+      - id: pytest
+        name: pytest
+        entry: python -m pytest --no-cov -q -x
+        language: system
+        pass_filenames: false
+        files: ^(custom_components/|tests/|requirements.*\.txt$|setup\.cfg$)
