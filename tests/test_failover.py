@@ -6,11 +6,11 @@ import asyncio
 import time
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
-from aioproxmox import ProxmoxVE
-from aioproxmox.exceptions import ProxmoxSSLError
+from aioproxmox import ProxmoxHTTPAuth, ProxmoxVE
+from aioproxmox.exceptions import ProxmoxAPIError, ProxmoxAuthError, ProxmoxSSLError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
@@ -18,7 +18,12 @@ from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom import _domain_of
-from custom_components.proxmoxve_custom.api import ProxmoxClient, post_api_command
+from custom_components.proxmoxve_custom.api import (
+    ProxmoxClient,
+    log_in_on_another_node,
+    login_refused_everywhere,
+    post_api_command,
+)
 from custom_components.proxmoxve_custom.const import (
     CONF_CLUSTER_HOSTS,
     CONF_HA_ADMIN_PASSWORD,
@@ -65,6 +70,68 @@ async def test_learned_hosts_come_after_the_configured_one(
 
     assert client.hosts == (CONFIGURED, *LEARNED)
     assert client.host == CONFIGURED
+
+
+async def test_client_host_properties_fall_back_before_build(hass: HomeAssistant) -> None:
+    """Test host and membership properties work before API construction."""
+    client = ProxmoxClient(
+        hass,
+        host=CONFIGURED,
+        user="homeassistant",
+        password="secret",  # noqa: S106 - invented
+        verify_ssl=False,
+        fallback_hosts=["", None, *LEARNED],  # type: ignore[list-item]
+    )
+
+    assert client.host == CONFIGURED
+    assert client.hosts == (CONFIGURED, *LEARNED)
+
+
+async def test_login_refusal_filter_and_cached_walk(hass: HomeAssistant) -> None:
+    """Test only password ticket refusals on fallback hosts start or reuse a walk."""
+    client = ProxmoxClient(
+        hass,
+        host=CONFIGURED,
+        user="homeassistant",
+        password="secret",  # noqa: S106 - invented
+        verify_ssl=False,
+        fallback_hosts=LEARNED,
+    )
+    proxmox = ProxmoxVE(
+        None,
+        CONFIGURED,
+        user="homeassistant@pve",
+        password="secret",  # noqa: S106 - invented
+        verify_ssl=False,
+    )
+    proxmox.learn_hosts(list(LEARNED))
+    # Other API errors, non-401 auth errors and OTP cannot cause a walk.
+    assert not await log_in_on_another_node(
+        proxmox, ProxmoxAPIError(401, "Unauthorized", "version")
+    )
+    assert not await log_in_on_another_node(proxmox, ProxmoxAuthError("Code 595"))
+    assert not login_refused_everywhere(proxmox)
+
+    proxmox.auth.otp = "123456"
+    assert not await log_in_on_another_node(proxmox, ProxmoxAuthError("Code 401"))
+    proxmox.auth.otp = None
+    proxmox._host_index = 1  # noqa: SLF001 - position the test client on a fallback
+
+    async def accepted(_proxmox) -> bool:
+        return True
+
+    with patch(
+        "custom_components.proxmoxve_custom.api._next_node_taking_the_login",
+        new=AsyncMock(side_effect=accepted),
+    ) as walk:
+        assert await log_in_on_another_node(proxmox, ProxmoxAuthError("Code 401"))
+        # All coordinators seeing the same refusal share the latest walk.
+        assert await log_in_on_another_node(proxmox, ProxmoxAuthError("Code 401"))
+        walk.assert_awaited_once_with(proxmox)
+
+    assert not login_refused_everywhere(proxmox)
+    # Keep this client use explicit: its host list is the configured host first.
+    assert client.hosts == (CONFIGURED, *LEARNED)
 
 
 async def test_standalone_membership_replaces_persisted_cluster_peers(
