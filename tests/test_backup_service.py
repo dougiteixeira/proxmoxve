@@ -15,12 +15,11 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom import DOMAIN
 from custom_components.proxmoxve_custom.const import (
-    COORDINATORS,
     CONF_BACKUP_STORAGE,
+    CONF_NODES,
+    COORDINATORS,
     PROXMOX_CLIENT,
     TRACKED,
-    CONF_NODES,
-    ProxmoxType,
 )
 from custom_components.proxmoxve_custom.coordinator import (
     parse_backup,
@@ -30,8 +29,8 @@ from custom_components.proxmoxve_custom.services import (
     SERVICE_BACKUP,
     BackupPlan,
     _async_start,
-    backup_running_on,
     async_register_services,
+    backup_running_on,
     entry_hosting_guest,
     entry_tracking_node,
     loaded_entries,
@@ -263,9 +262,8 @@ async def test_target_resolution_rejects_unknown_and_unowned_devices(
     with patch(
         "custom_components.proxmoxve_custom.services.dr.async_get",
         return_value=registry,
-    ):
-        with pytest.raises(ServiceValidationError, match="backup_target_unknown"):
-            resolve_device(hass, "missing")
+    ), pytest.raises(ServiceValidationError, match="backup_target_unknown"):
+        resolve_device(hass, "missing")
 
     device = SimpleNamespace(
         identifiers={(DOMAIN, "gone_NODE_pve")}, name="Old node", name_by_user=None
@@ -274,9 +272,8 @@ async def test_target_resolution_rejects_unknown_and_unowned_devices(
     with patch(
         "custom_components.proxmoxve_custom.services.dr.async_get",
         return_value=registry,
-    ):
-        with pytest.raises(ServiceValidationError, match="backup_target_not_supported"):
-            resolve_device(hass, "old")
+    ), pytest.raises(ServiceValidationError, match="backup_target_not_supported"):
+        resolve_device(hass, "old")
 
 
 async def test_target_resolution_ignores_foreign_identifiers_and_unknown_guests(
@@ -309,9 +306,8 @@ async def test_target_resolution_ignores_foreign_identifiers_and_unknown_guests(
         with patch(
             "custom_components.proxmoxve_custom.services.entry_hosting_guest",
             return_value=None,
-        ):
-            with pytest.raises(ServiceValidationError, match="backup_unknown_guest"):
-                resolve_device(hass, "unknown_guest")
+        ), pytest.raises(ServiceValidationError, match="backup_unknown_guest"):
+            resolve_device(hass, "unknown_guest")
 
         device.identifiers = {(DOMAIN, f"{entry.entry_id}_STORAGE_local")}
         with pytest.raises(ServiceValidationError, match="backup_target_not_supported"):

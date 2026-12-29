@@ -9,7 +9,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from aioproxmox import ProxmoxHTTPAuth, ProxmoxVE
+from aioproxmox import ProxmoxVE
 from aioproxmox.exceptions import ProxmoxAPIError, ProxmoxAuthError, ProxmoxSSLError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_VERIFY_SSL

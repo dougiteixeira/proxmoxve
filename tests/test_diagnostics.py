@@ -17,21 +17,19 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.proxmoxve_custom.const import (
     CONF_CLUSTER_HOSTS,
+    CONF_DISKS_ENABLE,
     CONF_HA_ADMIN_PASSWORD,
     CONF_HA_ADMIN_REALM,
     CONF_HA_ADMIN_TOKEN_NAME,
     CONF_HA_ADMIN_USERNAME,
+    PROXMOX_CLIENT,
+    UNDEFINED,
 )
 from custom_components.proxmoxve_custom.diagnostics import (
     _coordinator_snapshot,
     _error_info,
     async_get_api_data_diagnostics,
     async_get_config_entry_diagnostics,
-)
-from custom_components.proxmoxve_custom.const import (
-    CONF_DISKS_ENABLE,
-    PROXMOX_CLIENT,
-    UNDEFINED,
 )
 
 from .fake_api import FakeProxmox
@@ -191,7 +189,7 @@ async def test_api_diagnostics_handles_failed_node_and_disabled_disks(
 
     async def get_api(_proxmox, path: str):
         if path == "cluster/resources":
-            return None
+            return
         if path == "nodes":
             raise ProxmoxAuthError("denied")
         raise AssertionError(f"unexpected API request: {path}")

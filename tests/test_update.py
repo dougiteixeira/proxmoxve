@@ -9,15 +9,15 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.helpers.typing import UNDEFINED
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.proxmoxve_custom.coordinator import (
-    is_proxmox_package,
-    parse_updates,
-)
 from custom_components.proxmoxve_custom.const import (
     CONF_NODES,
     COORDINATORS,
     RESOURCE_CALLBACKS,
     ProxmoxType,
+)
+from custom_components.proxmoxve_custom.coordinator import (
+    is_proxmox_package,
+    parse_updates,
 )
 from custom_components.proxmoxve_custom.update import (
     PROXMOX_UPDATE_NODE,
