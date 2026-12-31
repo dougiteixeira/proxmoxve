@@ -128,19 +128,80 @@ def test_vm_buttons_follow_the_guest_privileges() -> None:
 
 def test_node_buttons_tell_node_power_from_guest_power() -> None:
     """
-    Test reboot needs Sys.PowerMgmt on the node, start-all VM.PowerMgmt on a guest.
+    Test reboot needs Sys.PowerMgmt on the node, start-all VM.PowerMgmt on `/`.
 
-    Proxmox checks the bulk actions per guest, so a node the credentials may
-    not reboot can still get a `Start all` button.
+    Sent without `vms`, Proxmox checks the bulk actions on `/` and refuses a
+    grant on single guests, so those alone get no `Start all` button. A node
+    the credentials may not reboot still gets one with the grant on `/`.
     """
     reboot = _button(PROXMOX_BUTTON_NODE, ProxmoxCommand.REBOOT)
     start_all = _button(PROXMOX_BUTTON_NODE, ProxmoxCommand.START_ALL)
 
     assert button_permitted(PERMISSIONS, reboot, ProxmoxType.Node, "pve1")
     assert not button_permitted(PERMISSIONS, reboot, ProxmoxType.Node, "pve2")
-    assert button_permitted(PERMISSIONS, start_all, ProxmoxType.Node, "pve2")
+    assert not button_permitted(PERMISSIONS, start_all, ProxmoxType.Node, "pve2")
+    assert button_permitted(
+        {"/": {"VM.PowerMgmt": 1}}, start_all, ProxmoxType.Node, "pve2"
+    )
     assert not button_permitted(
         {"/": {"Sys.Audit": 1}}, start_all, ProxmoxType.Node, "pve1"
+    )
+
+
+@pytest.mark.parametrize("command", [ProxmoxCommand.START_ALL, ProxmoxCommand.STOP_ALL])
+def test_start_and_stop_all_need_the_grant_on_the_root(
+    command: ProxmoxCommand,
+) -> None:
+    """Test a grant on `/vms` or on every guest is not enough for the bulk buttons."""
+    button = _button(PROXMOX_BUTTON_NODE, command)
+
+    assert not button_permitted(
+        {"/vms": {"VM.PowerMgmt": 1}}, button, ProxmoxType.Node, "pve1"
+    )
+    # Proxmox checks `/` itself, so a grant there counts without Propagate.
+    assert button_permitted(
+        {"/": {"VM.PowerMgmt": 0}}, button, ProxmoxType.Node, "pve1"
+    )
+    assert button_permitted(
+        {"/": {"VM.PowerMgmt": 1}}, button, ProxmoxType.Node, "pve1"
+    )
+
+
+def test_suspend_all_needs_config_disk_on_the_root() -> None:
+    """Test `Suspend all` needs VM.PowerMgmt and VM.Config.Disk on `/`."""
+    suspend_all = _button(PROXMOX_BUTTON_NODE, ProxmoxCommand.SUSPEND_ALL)
+
+    assert not button_permitted(
+        {"/": {"VM.PowerMgmt": 1}}, suspend_all, ProxmoxType.Node, "pve1"
+    )
+    assert button_permitted(
+        {"/": {"VM.PowerMgmt": 1, "VM.Config.Disk": 1}},
+        suspend_all,
+        ProxmoxType.Node,
+        "pve1",
+    )
+
+
+def test_hibernate_needs_config_disk_on_the_vm() -> None:
+    """Test `Hibernate` suspends to disk, so it needs VM.Config.Disk as well."""
+    hibernate = _button(PROXMOX_BUTTON_VM, ProxmoxCommand.HIBERNATE)
+    power_only = {"/vms/100": {"VM.PowerMgmt": 1}}
+
+    assert not button_permitted(power_only, hibernate, ProxmoxType.QEMU, 100)
+    assert button_permitted(
+        {"/vms/100": {"VM.PowerMgmt": 1, "VM.Config.Disk": 1}},
+        hibernate,
+        ProxmoxType.QEMU,
+        100,
+    )
+
+
+def test_back_up_all_still_takes_a_grant_on_a_single_guest() -> None:
+    """Test vzdump backs up what it may, so one guest is enough for `Back up all`."""
+    backup_all = _button(PROXMOX_BUTTON_NODE, ProxmoxCommand.BACKUP_ALL)
+
+    assert button_permitted(
+        {"/vms/100": {"VM.Backup": 1}}, backup_all, ProxmoxType.Node, "pve1"
     )
 
 
