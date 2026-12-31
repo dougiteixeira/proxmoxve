@@ -53,17 +53,25 @@ class ProxmoxButtonEntityDescription(ProxmoxEntityDescription, ButtonEntityDescr
     # The privilege Proxmox checks for this action. The button is left out
     # when the credentials are known not to hold it; see button_permitted().
     privilege: ProxmoxPrivilege | None = None
+    # Further privileges Proxmox checks on the same path, all of them needed.
+    also_needs: tuple[ProxmoxPrivilege, ...] = ()
 
 
 # The node actions that act on guests rather than on the node: Proxmox
-# checks VM.PowerMgmt per guest for these, not Sys.PowerMgmt on the node.
-BULK_GUEST_COMMANDS: Final[frozenset[ProxmoxCommand]] = frozenset(
+# checks VM.PowerMgmt for these, not Sys.PowerMgmt on the node. Sent without
+# `vms`, as the buttons send them, it checks on `/` and refuses a grant on
+# single guests (pve-manager `PVE/API2/Nodes.pm`).
+BULK_POWER_COMMANDS: Final[frozenset[ProxmoxCommand]] = frozenset(
     {
         ProxmoxCommand.START_ALL,
         ProxmoxCommand.STOP_ALL,
         ProxmoxCommand.SUSPEND_ALL,
-        ProxmoxCommand.BACKUP_ALL,
     }
+)
+# The backup of every guest on a node: vzdump backs up those the credentials
+# may back up, so a grant on a single guest is enough.
+BULK_GUEST_COMMANDS: Final[frozenset[ProxmoxCommand]] = frozenset(
+    {ProxmoxCommand.BACKUP_ALL}
 )
 # The backup buttons need a storage picked in the options besides the
 # privilege; without one they are left out altogether.
@@ -95,15 +103,18 @@ def button_permitted(
     if permissions is None or description.privilege is None:
         return True
 
-    if api_category is ProxmoxType.Proxmox:
-        return is_granted(permissions, "/", description.privilege)
-    if api_category is ProxmoxType.Node:
-        if description.key in BULK_GUEST_COMMANDS:
-            # `startall` starts every guest the credentials may start, so a
-            # grant on a single guest is enough for the button to do something.
-            return is_granted_anywhere_below(permissions, "/vms", description.privilege)
-        return is_granted(permissions, f"/nodes/{resource_id}", description.privilege)
-    return is_granted(permissions, f"/vms/{resource_id}", description.privilege)
+    if api_category is ProxmoxType.Node and description.key in BULK_GUEST_COMMANDS:
+        return is_granted_anywhere_below(permissions, "/vms", description.privilege)
+    if api_category is ProxmoxType.Proxmox or description.key in BULK_POWER_COMMANDS:
+        path = "/"
+    elif api_category is ProxmoxType.Node:
+        path = f"/nodes/{resource_id}"
+    else:
+        path = f"/vms/{resource_id}"
+    return all(
+        is_granted(permissions, path, privilege)
+        for privilege in (description.privilege, *description.also_needs)
+    )
 
 
 PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
@@ -130,6 +141,7 @@ PROXMOX_BUTTON_NODE: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
     ProxmoxButtonEntityDescription(
         key=ProxmoxCommand.SUSPEND_ALL,
         privilege=ProxmoxPrivilege.VM_POWER,
+        also_needs=(ProxmoxPrivilege.VM_CONFIG_DISK,),
         icon="mdi:pause-circle-outline",
         name="Suspend all",
         entity_registry_enabled_default=False,
@@ -258,6 +270,8 @@ PROXMOX_BUTTON_VM: Final[tuple[ProxmoxButtonEntityDescription, ...]] = (
     ProxmoxButtonEntityDescription(
         key=ProxmoxCommand.HIBERNATE,
         privilege=ProxmoxPrivilege.VM_POWER,
+        # Suspending to disk: qemu-server's `vm_suspend` checks this too.
+        also_needs=(ProxmoxPrivilege.VM_CONFIG_DISK,),
         icon="mdi:bed",
         name="Hibernate",
         api_category=ProxmoxType.QEMU,

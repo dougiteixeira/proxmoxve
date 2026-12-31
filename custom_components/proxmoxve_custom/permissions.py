@@ -36,6 +36,7 @@ class ProxmoxPrivilege(StrEnum):
     VM_POWER = "VM.PowerMgmt"
     VM_SNAPSHOT = "VM.Snapshot"
     VM_CONFIG_OPTIONS = "VM.Config.Options"
+    VM_CONFIG_DISK = "VM.Config.Disk"
     SYS_POWER = "Sys.PowerMgmt"
     SYS_CONSOLE = "Sys.Console"
     SYS_AUDIT = "Sys.Audit"

@@ -147,9 +147,12 @@ async def test_buttons_follow_the_permissions(
     )
     # Nothing was granted on the container at all.
     assert not registry.async_get_entity_id("button", DOMAIN, f"{entry_id}_100_start")
-    # Sys.PowerMgmt on the node is missing, VM.PowerMgmt on a guest is there.
+    # Sys.PowerMgmt on the node is missing, and VM.PowerMgmt on a single guest
+    # is not enough for `Start all`: sent without `vms`, Proxmox checks `/`.
     assert not registry.async_get_entity_id("button", DOMAIN, f"{entry_id}_pve_reboot")
-    assert registry.async_get_entity_id("button", DOMAIN, f"{entry_id}_pve_startall")
+    assert not registry.async_get_entity_id(
+        "button", DOMAIN, f"{entry_id}_pve_startall"
+    )
 
 
 @pytest.mark.parametrize("privilege", ["Sys.Audit", "Sys.Modify"])
