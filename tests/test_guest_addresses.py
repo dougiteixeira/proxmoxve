@@ -17,7 +17,7 @@ from custom_components.proxmoxve_custom import DOMAIN
 from custom_components.proxmoxve_custom.const import COORDINATORS, ProxmoxType
 from custom_components.proxmoxve_custom.coordinator import parse_guest_addresses
 
-from .fake_api import NODE, FakeProxmox, api_error, qemu_status
+from .fake_api import NODE, FakeProxmox, api_error, lxc_status, qemu_status
 from .test_setup_full import _setup, _state
 
 
@@ -154,3 +154,36 @@ async def test_a_refused_agent_read_leaves_the_agent_state_unknown(
     data = current_entry.runtime_data[COORDINATORS]["qemu_101"].data
     assert data.agent_running is UNDEFINED
     assert data.ip_address is UNDEFINED
+
+
+async def test_a_container_stopped_at_setup_still_gets_its_address_sensor(
+    hass: HomeAssistant, fake_api: FakeProxmox, current_entry: MockConfigEntry
+) -> None:
+    """Test a container that starts after setup shows its address without a reload."""
+    status_route = f"nodes/{NODE}/lxc/100/status/current"
+    running = fake_api.routes[status_route]
+    fake_api.routes[status_route] = lxc_status(100, "lxc-test-100", status="stopped")
+
+    await _setup(hass, current_entry)
+    entry_id = current_entry.entry_id
+    coordinator = current_entry.runtime_data[COORDINATORS]["lxc_100"]
+    assert coordinator.data.ip_address is UNDEFINED
+
+    registry = er.async_get(hass)
+    assert (
+        registry.async_get_entity_id("sensor", DOMAIN, f"{entry_id}_100_ip_address")
+        is not None
+    )
+    assert (
+        _state(hass, current_entry, f"{entry_id}_100_ip_address", "sensor").state
+        == "unknown"
+    )
+
+    fake_api.routes[status_route] = running
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert (
+        _state(hass, current_entry, f"{entry_id}_100_ip_address", "sensor").state
+        == "192.0.2.20"
+    )

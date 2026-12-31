@@ -1989,6 +1989,9 @@ async def async_setup_sensors_lxc(
                     (value := description.value_fn) is not None
                     and value(coordinator.data) is not None
                 )
+                # Every running container answers `lxc/{vmid}/interfaces`, so
+                # one that is stopped at setup still gets its address later.
+                or description.key == "ip_address"
             ):
                 sensors.append(
                     create_sensor(
