@@ -163,7 +163,7 @@
             "tasks_enable": "Überwachung fehlgeschlagener Aufgaben",
             "updates_enable": "Paketaktualisierungen überwachen",
             "update_interval": "Abfrageintervall",
-            "sensor_rounding": "Round sensor states",
+            "sensor_rounding": "Sensoren runden",
             "guest_file_path": "Zu überwachender Dateipfad des Gast (QEMU, erfordert Gast Agent)",
             "backup_storage": "Backupspeicher für die Backup-Schaltflächen",
             "entity_id_scheme": "Entitäten-ID Schema",
